@@ -1,0 +1,36 @@
+package dev.gamepulse.repository;
+
+import dev.gamepulse.domain.NewsItem;
+import dev.gamepulse.dto.NewsView;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.List;
+
+public interface NewsRepository extends Repository<NewsItem, Long> {
+
+    @Query("""
+            select new dev.gamepulse.dto.NewsView(n.id, g.id, g.name, n.source, n.externalId,
+                    n.title, n.sourceUrl, n.publishedAt, n.collectedAt)
+            from NewsItem n join n.game g
+            order by n.publishedAt desc, n.id desc
+            """)
+    List<NewsView> latest(Pageable pageable);
+
+    // A concurrent insert of the same announcement must preserve the first collection time.
+    @Transactional
+    @Modifying
+    @Query(value = """
+            INSERT INTO news_items (game_id, source, external_id, title, source_url, published_at, collected_at)
+            VALUES (?1, 'STEAM', ?2, ?3, ?4, ?5, ?6)
+            ON DUPLICATE KEY UPDATE id = id
+            """, nativeQuery = true)
+    void insertSteamNews(long gameId, String externalId, String title, String sourceUrl,
+                         Instant publishedAt, Instant collectedAt);
+
+    long count();
+}

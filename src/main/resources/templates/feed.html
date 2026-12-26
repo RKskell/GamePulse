@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>최신 게임 공지 · GamePulse</title>
+    <link rel="stylesheet" href="/feed.css">
+</head>
+<body>
+<header>
+    <div class="wrap brand">
+        <svg width="34" height="32" viewBox="0 0 34 32" aria-hidden="true">
+            <path d="M1 17h8l5-12 6 22 5-13 3 3h5" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+        </svg>
+        GamePulse
+    </div>
+</header>
+<main class="wrap">
+    <div class="heading">
+        <h1>최신 게임 공지</h1>
+        <span>한국 시간 (KST)</span>
+    </div>
+    <p class="empty" th:if="${news.isEmpty()}">저장된 공지가 없습니다. 수집이 끝난 뒤 새로고침해 주세요.</p>
+    <ul>
+        <li th:each="item : ${news}">
+            <a th:href="${item.sourceUrl}" target="_blank" rel="noopener noreferrer">
+                <div class="meta">
+                    <strong th:text="${item.gameName}"></strong>
+                    <span th:text="${item.source}"></span>
+                    <time th:datetime="${item.publishedAt}" th:text="${item.publishedInSeoul()}"></time>
+                </div>
+                <h2 th:text="${item.title}"></h2>
+                <span class="link">원문 보기 ↗</span>
+            </a>
+        </li>
+    </ul>
+</main>
+<footer class="wrap">Steam Web API에서 제공한 공지입니다. GamePulse는 Valve와 제휴하지 않은 개인 프로젝트입니다.</footer>
+</body>
+</html>
