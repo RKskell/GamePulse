@@ -3,37 +3,100 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>최신 게임 공지 · GamePulse</title>
+    <title th:text="${title + ' · GamePulse'}"></title>
     <link rel="stylesheet" href="/feed.css">
 </head>
 <body>
-<header>
-    <div class="wrap brand">
-        <svg width="34" height="32" viewBox="0 0 34 32" aria-hidden="true">
-            <path d="M1 17h8l5-12 6 22 5-13 3 3h5" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
-        </svg>
-        GamePulse
-    </div>
-</header>
+<header th:replace="~{fragments :: header(${section})}"></header>
 <main class="wrap">
+    <a class="back" th:if="${section == 'detail'}" href="/games">← 게임 목록</a>
     <div class="heading">
-        <h1>최신 게임 공지</h1>
-        <span>한국 시간 (KST)</span>
+        <div class="identity">
+            <th:block th:if="${game != null}">
+                <span th:replace="~{fragments :: icon(${game.steamAppId})}"></span>
+            </th:block>
+            <div>
+                <h1 th:text="${title}"></h1>
+                <small th:if="${game?.steamAppId != null}" th:text="|Steam App ID · ${game.steamAppId}|"></small>
+            </div>
+        </div>
+        <th:block th:if="${section == 'detail'}">
+            <form th:replace="~{fragments :: toggle(${game}, ${favorite})}"></form>
+        </th:block>
+        <a class="more" th:if="${section == 'favorites'}" href="/games">게임 찾기 →</a>
     </div>
-    <p class="empty" th:if="${news.isEmpty()}">저장된 공지가 없습니다. 수집이 끝난 뒤 새로고침해 주세요.</p>
-    <ul>
-        <li th:each="item : ${news}">
-            <a th:href="${item.sourceUrl}" target="_blank" rel="noopener noreferrer">
-                <div class="meta">
-                    <strong th:text="${item.gameName}"></strong>
-                    <span th:text="${item.source}"></span>
-                    <time th:datetime="${item.publishedAt}" th:text="${item.publishedInSeoul()}"></time>
-                </div>
-                <h2 th:text="${item.title}"></h2>
-                <span class="link">원문 보기 ↗</span>
-            </a>
-        </li>
-    </ul>
+
+    <th:block th:if="${section == 'favorites'}">
+        <div class="empty" th:if="${games.isEmpty()}">
+            <p>아직 관심 게임이 없습니다.</p>
+            <a href="/games">게임 목록에서 관심 게임 선택하기 →</a>
+        </div>
+        <div class="saved" th:unless="${games.isEmpty()}">
+            <div class="saved-game" th:each="g : ${games}">
+                <a th:href="@{/games/{id}(id=${g.id})}" th:text="${g.name}"></a>
+                <form th:replace="~{fragments :: toggle(${g}, true)}"></form>
+            </div>
+        </div>
+    </th:block>
+
+    <th:block th:if="${section != 'favorites' or !games.isEmpty()}">
+        <form role="search" method="get" class="search" th:action="${path}">
+            <select name="gameId" aria-label="게임 필터" th:if="${section == 'home'}">
+                <option value="">전체 게임</option>
+                <option th:each="g : ${games}" th:value="${g.id}" th:text="${g.name}" th:selected="${gameId == g.id}"></option>
+            </select>
+            <label class="field">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+                </svg>
+                <input name="q" type="search" maxlength="100" th:value="${q}"
+                       th:with="prompt=${section == 'games' ? '게임 이름 검색' : '공지 제목 검색'}"
+                       th:placeholder="${prompt}" th:aria-label="${prompt}">
+            </label>
+            <button type="submit">검색</button>
+        </form>
+        <div class="caption">
+            <span th:text="${section == 'games' ? '게임 ' + games.size() + '개' : '최신순 · 한국 시간 (KST)'}"></span>
+            <a th:if="${!q.isEmpty() or gameId != null}" th:href="${path}">검색 초기화 ↺</a>
+        </div>
+        <th:block th:if="${section == 'games'}">
+            <p class="empty" th:if="${games.isEmpty()}">일치하는 게임이 없습니다.</p>
+            <ul>
+                <li class="game-row" th:each="g : ${games}">
+                    <a class="identity" th:href="@{/games/{id}(id=${g.id})}">
+                        <span th:replace="~{fragments :: icon(${g.steamAppId})}"></span>
+                        <strong th:text="${g.name}"></strong>
+                    </a>
+                    <form th:replace="~{fragments :: toggle(${g}, ${favoriteIds.contains(g.id)})}"></form>
+                </li>
+            </ul>
+        </th:block>
+        <th:block th:if="${news != null}">
+            <p class="empty" th:if="${news.isEmpty()}"
+               th:text="${q.isEmpty() and news.number == 0 ? '저장된 공지가 없습니다.' : '일치하는 공지가 없습니다.'}"></p>
+            <ul>
+                <li class="post" th:each="item : ${news}">
+                    <span th:replace="~{fragments :: icon(${item.steamAppId})}"></span>
+                    <div class="copy">
+                        <div class="meta">
+                            <a th:href="@{/games/{id}(id=${item.gameId})}" th:text="${item.gameName}"></a>
+                            <span th:text="${item.source}"></span>
+                            <time th:datetime="${item.publishedAt}" th:text="${item.publishedInSeoul()}"></time>
+                        </div>
+                        <h2><a class="source" th:href="${item.sourceUrl}" target="_blank" rel="noopener noreferrer">
+                            <span th:text="${item.title}"></span>
+                            <span class="link">원문 보기 ↗</span>
+                        </a></h2>
+                    </div>
+                </li>
+            </ul>
+            <nav class="pager" aria-label="공지 페이지" th:if="${news.hasPrevious() or news.hasNext()}">
+                <a th:if="${news.hasPrevious()}" th:href="@{${path}(q=${q},gameId=${gameId},page=${news.number - 1})}">← 이전</a>
+                <span th:text="|${news.number + 1} 페이지|"></span>
+                <a th:if="${news.hasNext()}" th:href="@{${path}(q=${q},gameId=${gameId},page=${news.number + 1})}">다음 →</a>
+            </nav>
+        </th:block>
+    </th:block>
 </main>
 <footer class="wrap">Steam Web API에서 제공한 공지입니다. GamePulse는 Valve와 제휴하지 않은 개인 프로젝트입니다.</footer>
 </body>

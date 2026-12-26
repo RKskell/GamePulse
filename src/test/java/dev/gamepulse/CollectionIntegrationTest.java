@@ -46,10 +46,10 @@ class CollectionIntegrationTest {
         when(steam.fetch(730)).thenReturn(List.of(PATCH, PATCH));
         collection.collect();
         assertThat(news.count()).isOne();
-        var first = feed.latest(0, 20);
+        var first = feed.search(null, "", false, 0, 20).getContent();
         collection.collect();
         assertThat(news.count()).isOne();
-        assertThat(feed.latest(0, 20)).isEqualTo(first);
+        assertThat(feed.search(null, "", false, 0, 20).getContent()).isEqualTo(first);
 
         mvc.perform(get("/api/games")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].steamAppId").value(730));

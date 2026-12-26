@@ -2,13 +2,14 @@ package dev.gamepulse.controller;
 
 import dev.gamepulse.dto.GameView;
 import dev.gamepulse.dto.NewsView;
+import dev.gamepulse.service.FavoriteService;
 import dev.gamepulse.service.FeedService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
@@ -16,19 +17,54 @@ import java.util.List;
 @RequestMapping("/api")
 public class FeedApiController {
     private final FeedService feed;
+    private final FavoriteService favorites;
 
-    public FeedApiController(FeedService feed) {
+    public FeedApiController(FeedService feed, FavoriteService favorites) {
         this.feed = feed;
+        this.favorites = favorites;
     }
 
     @GetMapping("/games")
-    public List<GameView> games() {
-        return feed.games();
+    public List<GameView> games(@RequestParam(defaultValue = "") @Size(max = 100) String q) {
+        return feed.games(q);
+    }
+
+    @GetMapping("/games/{id}")
+    public GameView game(@PathVariable @Positive long id) {
+        return feed.game(id);
     }
 
     @GetMapping("/news")
-    public List<NewsView> news(@RequestParam(defaultValue = "0") @Min(0) @Max(1000000) int page,
+    public List<NewsView> news(@RequestParam(required = false) @Positive Long gameId,
+                               @RequestParam(defaultValue = "") @Size(max = 100) String q,
+                               @RequestParam(defaultValue = "false") boolean favoritesOnly,
+                               @RequestParam(defaultValue = "0") @Min(0) @Max(1000000) int page,
                                @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return feed.latest(page, size);
+        return feed.search(gameId, q, favoritesOnly, page, size).getContent();
+    }
+
+    @GetMapping("/games/{id}/news")
+    public List<NewsView> gameNews(@PathVariable @Positive long id,
+                                   @RequestParam(defaultValue = "") @Size(max = 100) String q,
+                                   @RequestParam(defaultValue = "0") @Min(0) @Max(1000000) int page,
+                                   @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return feed.search(id, q, false, page, size).getContent();
+    }
+
+    @GetMapping("/favorites")
+    public List<GameView> favorites() {
+        return favorites.games();
+    }
+
+    @PostMapping("/favorites/{gameId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void add(@PathVariable @Positive long gameId) {
+        favorites.setFavorite(gameId, true);
+    }
+
+    @DeleteMapping("/favorites/{gameId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void remove(@PathVariable @Positive long gameId) {
+        favorites.setFavorite(gameId, false);
     }
 }

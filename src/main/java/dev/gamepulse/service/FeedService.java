@@ -5,6 +5,7 @@ import dev.gamepulse.dto.NewsView;
 import dev.gamepulse.repository.GameRepository;
 import dev.gamepulse.repository.NewsRepository;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,7 +26,18 @@ public class FeedService {
         return games.findAllByOrderByNameAsc();
     }
 
-    public List<NewsView> latest(int page, int size) {
-        return news.latest(PageRequest.of(page, size));
+    public List<GameView> games(String q) {
+        return q.isBlank() ? games() : games.findByNameContainingIgnoreCaseOrderByNameAsc(q.strip());
+    }
+
+    public GameView game(long id) {
+        return games.findGameById(id).orElseThrow(GameNotFoundException::new);
+    }
+
+    public Slice<NewsView> search(Long gameId, String q, boolean favoritesOnly, int page, int size) {
+        if (gameId != null) {
+            game(gameId);
+        }
+        return news.search(gameId, q.strip(), favoritesOnly, PageRequest.of(page, size));
     }
 }

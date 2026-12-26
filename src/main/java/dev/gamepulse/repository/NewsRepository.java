@@ -3,23 +3,27 @@ package dev.gamepulse.repository;
 import dev.gamepulse.domain.NewsItem;
 import dev.gamepulse.dto.NewsView;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.List;
 
 public interface NewsRepository extends Repository<NewsItem, Long> {
 
     @Query("""
-            select new dev.gamepulse.dto.NewsView(n.id, g.id, g.name, n.source, n.externalId,
+            select new dev.gamepulse.dto.NewsView(n.id, g.id, g.name, g.steamAppId, n.source, n.externalId,
                     n.title, n.sourceUrl, n.publishedAt, n.collectedAt)
             from NewsItem n join n.game g
+            where (:gameId is null or g.id = :gameId)
+              and (:q = '' or locate(lower(:q), lower(n.title)) > 0)
+              and (:favoritesOnly = false or exists
+                   (select f.gameId from FavoriteGame f where f.gameId = g.id))
             order by n.publishedAt desc, n.id desc
             """)
-    List<NewsView> latest(Pageable pageable);
+    Slice<NewsView> search(Long gameId, String q, boolean favoritesOnly, Pageable pageable);
 
     // A concurrent insert of the same announcement must preserve the first collection time.
     @Transactional

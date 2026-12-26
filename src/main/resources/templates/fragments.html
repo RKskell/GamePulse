@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<header th:fragment="header(section)">
+    <div class="wrap bar">
+        <a class="brand" href="/">
+            <svg width="32" height="32" viewBox="0 0 34 32" aria-hidden="true">
+                <path d="M1 17h8l5-12 6 22 5-13 3 3h5" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+            </svg>
+            GamePulse
+        </a>
+        <nav aria-label="기본 메뉴">
+            <a href="/" th:attr="aria-current=${section == 'home' ? 'page' : null}">최신 공지</a>
+            <a href="/games" th:attr="aria-current=${section == 'games' or section == 'detail' ? 'page' : null}">게임 목록</a>
+            <a href="/favorites" th:attr="aria-current=${section == 'favorites' ? 'page' : null}">관심 게임</a>
+        </nav>
+    </div>
+</header>
+
+<form th:fragment="toggle(game, active)" th:action="@{/games/{id}/favorite(id=${game.id})}" method="post">
+    <input type="hidden" name="enabled" th:value="${!active}">
+    <input type="hidden" name="from" th:value="${section}">
+    <input type="hidden" name="q" th:value="${q}">
+    <button type="submit" class="toggle" th:attr="aria-pressed=${active}"
+            th:aria-label="${game.name + (active ? ' 관심 해제' : ' 관심 등록')}">
+        <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m12 2 3 6.5 7 1-5 5 1.2 7-6.2-3.4-6.2 3.4 1.2-7-5-5 7-1z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+        </svg>
+        <span th:text="${active ? '관심 해제' : '관심 등록'}"></span>
+    </button>
+</form>
+
+<span th:fragment="icon(app)" class="icon" th:attr="data-app=${app}" aria-hidden="true">
+    <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
+         stroke-linecap="round" stroke-linejoin="round" th:switch="${app?.toString()}">
+        <g th:case="'730'"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6M12 12h.1"/></g>
+        <path th:case="'570'" d="m3 3 4 1 12 12-3 3L4 7zM21 21l-3-3m-4 2 6-6M10 14l-5 5-2 2m1-7 6 6m4-12 3-4 4-1-1 4-4 3"/>
+        <path th:case="'578080'" d="M2 11a10 9 0 0 1 20 0L12 21 2 11zm0 0h20M12 2q-9 7 0 19 9-12 0-19Z"/>
+        <path th:case="'413150'" d="M12 21v-7Q12 4 22 4q0 10-10 10Zm0 3Q2 17 2 8q10 0 10 9ZM6 21h12"/>
+        <path th:case="'105600'" d="m3 19 11-11 2 2L5 21zM5 3q14 0 16 16L14 9Z"/>
+        <path th:case="*" d="M2 12h5l3-7 4 14 3-7h5"/>
+    </svg>
+</span>
+</body>
+</html>
