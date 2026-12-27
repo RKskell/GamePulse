@@ -10,6 +10,7 @@ import org.springframework.data.repository.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 
 public interface NewsRepository extends Repository<NewsItem, Long> {
 
@@ -24,6 +25,9 @@ public interface NewsRepository extends Repository<NewsItem, Long> {
             order by n.publishedAt desc, n.id desc
             """)
     Slice<NewsView> search(Long gameId, String q, boolean favoritesOnly, Pageable pageable);
+
+    @Query("select n.externalId from NewsItem n where n.game.id = ?1 and n.source = 'STEAM' and n.externalId in ?2")
+    List<String> existingSteamIds(long gameId, List<String> ids);
 
     // A concurrent insert of the same announcement must preserve the first collection time.
     @Transactional

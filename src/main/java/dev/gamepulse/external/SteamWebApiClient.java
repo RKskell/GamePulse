@@ -42,6 +42,9 @@ public class SteamWebApiClient implements SteamNewsClient {
             result.add(new Announcement(item.gid(), item.title().strip(), item.url(),
                     Instant.ofEpochSecond(item.date())));
         }
+        if (result.isEmpty() && !response.appnews().newsitems().isEmpty()) {
+            throw new RestClientException("No valid Steam announcements in non-empty response");
+        }
         return result;
     }
 

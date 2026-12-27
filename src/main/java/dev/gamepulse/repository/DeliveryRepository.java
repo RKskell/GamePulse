@@ -1,0 +1,90 @@
+package dev.gamepulse.repository;
+
+import dev.gamepulse.dto.Delivery;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.Optional;
+
+@Repository
+public class DeliveryRepository {
+    private final JdbcTemplate jdbc;
+
+    public DeliveryRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    public void enqueue(long gameId, String externalId, String destination, Instant now) {
+        int rows = jdbc.update("""
+                INSERT INTO notification_deliveries (news_item_id, destination_key, status, next_attempt_at)
+                SELECT id, ?, 'PENDING', ? FROM news_items
+                WHERE game_id = ? AND source = 'STEAM' AND external_id = ?
+                """, destination, utc(now), gameId, externalId);
+        if (rows != 1) {
+            throw new IllegalStateException("Expected one stored announcement");
+        }
+    }
+
+    public void cancelForGame(long gameId) {
+        jdbc.update("""
+                UPDATE notification_deliveries SET status = 'CANCELLED', next_attempt_at = NULL
+                WHERE status IN ('PENDING','FAILED') AND next_attempt_at IS NOT NULL
+                  AND news_item_id IN (SELECT id FROM news_items WHERE game_id = ?)
+                """, gameId);
+    }
+
+    @Transactional
+    public Optional<Delivery> claim(String destination, Instant now, int maxAttempts) {
+        // An interrupted POST cannot safely be replayed after a process restart.
+        jdbc.update("""
+                UPDATE notification_deliveries SET status = 'UNKNOWN', last_error = 'WORKER_INTERRUPTED'
+                WHERE destination_key = ? AND status = 'SENDING' AND attempted_at <= ?
+                """, destination, utc(now.minusSeconds(120)));
+        var candidates = jdbc.query("""
+                SELECT d.id, d.attempt_count, g.name, n.title, n.source_url
+                FROM notification_deliveries d
+                JOIN news_items n ON n.id = d.news_item_id
+                JOIN games g ON g.id = n.game_id
+                JOIN favorite_games f ON f.game_id = g.id
+                WHERE d.destination_key = ? AND d.status IN ('PENDING','FAILED')
+                  AND d.next_attempt_at <= ? AND d.attempt_count < ?
+                  AND NOT EXISTS (
+                    SELECT 1 FROM notification_deliveries r
+                    WHERE r.destination_key = d.destination_key AND r.rate_limit_until > ?)
+                ORDER BY d.next_attempt_at, d.id LIMIT 1
+                """, (rs, row) -> new Delivery(rs.getLong("id"), rs.getInt("attempt_count") + 1,
+                rs.getString("name"), rs.getString("title"), rs.getString("source_url")),
+                destination, utc(now), maxAttempts, utc(now));
+        if (candidates.isEmpty()) {
+            return Optional.empty();
+        }
+
+        var target = candidates.getFirst();
+        int claimed = jdbc.update("""
+                UPDATE notification_deliveries
+                SET status = 'SENDING', attempted_at = ?, attempt_count = attempt_count + 1, next_attempt_at = NULL
+                WHERE id = ? AND attempt_count = ? AND status IN ('PENDING','FAILED') AND next_attempt_at <= ?
+                """, utc(now), target.id(), target.attempt() - 1, utc(now));
+        return claimed == 1 ? Optional.of(target) : Optional.empty();
+    }
+
+    public void finish(Delivery delivery, String status, String error, Instant sentAt, Instant retryAt,
+                       Instant rateLimitUntil) {
+        int updated = jdbc.update("""
+                UPDATE notification_deliveries
+                SET status = ?, last_error = ?, sent_at = ?, next_attempt_at = ?, rate_limit_until = ?
+                WHERE id = ? AND status = 'SENDING' AND attempt_count = ?
+                """, status, error, utc(sentAt), utc(retryAt), utc(rateLimitUntil), delivery.id(), delivery.attempt());
+        if (updated != 1) {
+            throw new IllegalStateException("Delivery was not in progress");
+        }
+    }
+
+    private static LocalDateTime utc(Instant instant) {
+        return instant == null ? null : LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
+    }
+}

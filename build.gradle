@@ -38,3 +38,10 @@ tasks.withType(JavaCompile).configureEach {
 test {
     useJUnitPlatform()
 }
+
+tasks.register('discordCheck', JavaExec) {
+    group = 'verification'
+    description = 'Send one Discord webhook connection check. Never runs during build or test.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.gamepulse.external.DiscordConnectionCheck'
+}

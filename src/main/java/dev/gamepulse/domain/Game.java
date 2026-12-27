@@ -12,8 +12,17 @@ public class Game {
     private Long id;
     private String name;
     private Long steamAppId;
+    private boolean steamInitialized;
     private Instant createdAt;
     private Instant updatedAt;
 
     protected Game() {}
+
+    public boolean isSteamInitialized() {
+        return steamInitialized;
+    }
+
+    public void markSteamInitialized() {
+        steamInitialized = true;
+    }
 }

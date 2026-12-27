@@ -1,7 +1,9 @@
 package dev.gamepulse.service;
 
 import dev.gamepulse.dto.GameView;
+import dev.gamepulse.repository.DeliveryRepository;
 import dev.gamepulse.repository.FavoriteRepository;
+import dev.gamepulse.repository.GameRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,11 +13,13 @@ import java.util.List;
 @Transactional(readOnly = true)
 public class FavoriteService {
     private final FavoriteRepository favorites;
-    private final FeedService feed;
+    private final GameRepository games;
+    private final DeliveryRepository deliveries;
 
-    public FavoriteService(FavoriteRepository favorites, FeedService feed) {
+    public FavoriteService(FavoriteRepository favorites, GameRepository games, DeliveryRepository deliveries) {
         this.favorites = favorites;
-        this.feed = feed;
+        this.games = games;
+        this.deliveries = deliveries;
     }
 
     public List<GameView> games() {
@@ -28,11 +32,12 @@ public class FavoriteService {
 
     @Transactional
     public void setFavorite(long gameId, boolean enabled) {
-        feed.game(gameId);
+        games.lockById(gameId).orElseThrow(GameNotFoundException::new);
         if (enabled) {
             favorites.add(gameId);
         } else {
             favorites.remove(gameId);
+            deliveries.cancelForGame(gameId);
         }
     }
 }

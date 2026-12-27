@@ -38,6 +38,14 @@ class SteamWebApiClientTest {
     }
 
     @Test
+    void allInvalidItemsDoNotCountAsAnEmptyInitialFeed() {
+        server.expect(requestTo(URL)).andRespond(withSuccess("""
+                {"appnews":{"appid":730,"newsitems":[{"title":"invalid"}]}}
+                """, MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.fetch(730)).isInstanceOf(RestClientException.class);
+    }
+
+    @Test
     void rejectsMismatchedApp() {
         server.expect(requestTo(URL)).andRespond(withSuccess(
                 """

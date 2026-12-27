@@ -18,6 +18,9 @@ spring:
       hibernate.jdbc.time_zone: UTC
 
 gamepulse:
+  discord:
+    enabled: ${DISCORD_ENABLED:false}
+    webhook-url: ${DISCORD_WEBHOOK_URL:}
   steam:
     enabled: ${STEAM_COLLECTION_ENABLED:true}
     interval: ${STEAM_COLLECTION_INTERVAL:1h}
