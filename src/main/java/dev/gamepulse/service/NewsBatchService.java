@@ -1,7 +1,7 @@
 package dev.gamepulse.service;
 
+import dev.gamepulse.dto.Announcement;
 import dev.gamepulse.external.DiscordWebhookClient;
-import dev.gamepulse.external.SteamNewsClient.Announcement;
 import dev.gamepulse.repository.DeliveryRepository;
 import dev.gamepulse.repository.FavoriteRepository;
 import dev.gamepulse.repository.GameRepository;
@@ -14,7 +14,8 @@ import java.util.HashSet;
 import java.util.List;
 
 @Service
-public class SteamBatchService {
+public class NewsBatchService {
+    private static final String APP_STORE = "APP_STORE_KR";
     private final GameRepository games;
     private final NewsRepository news;
     private final FavoriteRepository favorites;
@@ -22,8 +23,8 @@ public class SteamBatchService {
     private final DiscordWebhookClient discord;
     private final Clock clock;
 
-    public SteamBatchService(GameRepository games, NewsRepository news, FavoriteRepository favorites,
-                             DeliveryRepository deliveries, DiscordWebhookClient discord, Clock clock) {
+    public NewsBatchService(GameRepository games, NewsRepository news, FavoriteRepository favorites,
+                            DeliveryRepository deliveries, DiscordWebhookClient discord, Clock clock) {
         this.games = games;
         this.news = news;
         this.favorites = favorites;
@@ -33,24 +34,39 @@ public class SteamBatchService {
     }
 
     @Transactional
-    public int store(long gameId, List<Announcement> items) {
+    public int storeSteam(long gameId, List<Announcement> items) {
         // Serialize batches for this game. HTTP has already completed before taking the lock.
         var game = games.lockById(gameId).orElseThrow(GameNotFoundException::new);
         boolean initialized = game.isSteamInitialized();
         game.markSteamInitialized();
+        return store(gameId, "STEAM", items, initialized);
+    }
+
+    @Transactional
+    public int storeAppStoreRelease(long gameId, Announcement release) {
+        games.lockById(gameId).orElseThrow(GameNotFoundException::new);
+        // Lookup returns one current release. Ignore stale snapshots and keep Steam's baseline separate.
+        var previous = news.lastPublishedAt(gameId, APP_STORE);
+        if (previous != null && !release.publishedAt().isAfter(previous)) {
+            return 0;
+        }
+        return store(gameId, APP_STORE, List.of(release), previous != null);
+    }
+
+    private int store(long gameId, String source, List<Announcement> items, boolean initialized) {
         if (items.isEmpty()) {
             return 0;
         }
         var destination = discord.destinationKey().filter(key -> initialized && favorites.existsById(gameId));
-        var ids = items.stream().map(Announcement::gid).toList();
-        var seen = new HashSet<>(news.existingSteamIds(gameId, ids));
+        var ids = items.stream().map(Announcement::externalId).toList();
+        var seen = new HashSet<>(news.existingIds(gameId, source, ids));
         int added = 0;
         for (var item : items) {
-            if (!seen.add(item.gid())) {
+            if (!seen.add(item.externalId())) {
                 continue;
             }
-            news.insertSteamNews(gameId, item.gid(), item.title(), item.url(), item.publishedAt(), clock.instant());
-            destination.ifPresent(key -> deliveries.enqueue(gameId, item.gid(), key, clock.instant()));
+            news.insertNews(gameId, source, item.externalId(), item.title(), item.url(), item.publishedAt(), clock.instant());
+            destination.ifPresent(key -> deliveries.enqueue(gameId, source, item.externalId(), key, clock.instant()));
             added++;
         }
         return added;

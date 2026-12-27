@@ -1,13 +1,13 @@
 package dev.gamepulse;
 
 import dev.gamepulse.external.DiscordWebhookClient;
-import dev.gamepulse.external.SteamNewsClient.Announcement;
+import dev.gamepulse.dto.Announcement;
 import dev.gamepulse.repository.DeliveryRepository;
 import dev.gamepulse.repository.NewsRepository;
 import dev.gamepulse.service.DeliveryService;
 import dev.gamepulse.service.FavoriteService;
 import dev.gamepulse.service.FeedService;
-import dev.gamepulse.service.SteamBatchService;
+import dev.gamepulse.service.NewsBatchService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -75,17 +75,17 @@ class NotificationRestartTest {
         try (var first = start()) {
             id = first.getBean(FeedService.class).games("Dota").getFirst().id();
             first.getBean(FavoriteService.class).setFavorite(id, true);
-            var batches = first.getBean(SteamBatchService.class);
-            batches.store(id, List.of(item("1")));
-            batches.store(id, List.of(item("2")));
+            var batches = first.getBean(NewsBatchService.class);
+            batches.storeSteam(id, List.of(item("1")));
+            batches.storeSteam(id, List.of(item("2")));
             first.getBean(DeliveryService.class).dispatchNext();
             verify(first.getBean(DiscordWebhookClient.class)).send("Dota 2", "News 2", "https://example.org/2");
-            batches.store(id, List.of(item("3"), item("4")));
+            batches.storeSteam(id, List.of(item("3"), item("4")));
             assertThat(first.getBean(DeliveryRepository.class).claim("test", NOW, 3)).isPresent();
         }
         try (var next = start()) {
             var sender = next.getBean(DeliveryService.class);
-            next.getBean(SteamBatchService.class).store(id, List.of(item("1"), item("2"), item("3"), item("4")));
+            next.getBean(NewsBatchService.class).storeSteam(id, List.of(item("1"), item("2"), item("3"), item("4")));
             sender.dispatchNext();
             sender.dispatchNext();
             var client = next.getBean(DiscordWebhookClient.class);
@@ -102,18 +102,18 @@ class NotificationRestartTest {
         try (var app = start()) {
             long id = app.getBean(FeedService.class).games("Dota").getFirst().id();
             app.getBean(FavoriteService.class).setFavorite(id, true);
-            var batches = app.getBean(SteamBatchService.class);
-            batches.store(id, List.of(item("1")));
+            var batches = app.getBean(NewsBatchService.class);
+            batches.storeSteam(id, List.of(item("1")));
             var client = app.getBean(DiscordWebhookClient.class);
             when(client.destinationKey()).thenReturn(Optional.of("a".repeat(65)));
-            assertThatThrownBy(() -> batches.store(id, List.of(item("2"))))
+            assertThatThrownBy(() -> batches.storeSteam(id, List.of(item("2"))))
                     .isInstanceOf(DataIntegrityViolationException.class);
             assertThat(app.getBean(NewsRepository.class).count()).isOne();
 
             when(client.destinationKey()).thenReturn(Optional.of("test"));
             try (var pool = Executors.newFixedThreadPool(2)) {
-                var first = pool.submit(() -> batches.store(id, List.of(item("2"))));
-                var second = pool.submit(() -> batches.store(id, List.of(item("2"))));
+                var first = pool.submit(() -> batches.storeSteam(id, List.of(item("2"))));
+                var second = pool.submit(() -> batches.storeSteam(id, List.of(item("2"))));
                 assertThat(first.get() + second.get()).isOne();
             }
             assertThat(app.getBean(NewsRepository.class).count()).isEqualTo(2);

@@ -1,5 +1,6 @@
 package dev.gamepulse.external;
 
+import dev.gamepulse.dto.Announcement;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -32,7 +33,7 @@ class SteamWebApiClientTest {
                 ]}}
                 """, MediaType.APPLICATION_JSON));
 
-        assertThat(client.fetch(730)).containsExactly(new SteamNewsClient.Announcement(
+        assertThat(client.fetch(730)).containsExactly(new Announcement(
                 "18446744073709551615", "패치", "https://example.org/news", Instant.ofEpochSecond(1700000000)));
         server.verify();
     }

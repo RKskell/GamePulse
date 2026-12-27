@@ -3,7 +3,7 @@ package dev.gamepulse;
 import dev.gamepulse.external.DiscordWebhookClient;
 import dev.gamepulse.external.DiscordWebhookClient.Result;
 import dev.gamepulse.external.SteamNewsClient;
-import dev.gamepulse.external.SteamNewsClient.Announcement;
+import dev.gamepulse.dto.Announcement;
 import dev.gamepulse.repository.DeliveryRepository;
 import dev.gamepulse.service.*;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,7 +38,7 @@ class NotificationIntegrationTest {
     private static final Result OK = new Result(SENT, null, 0);
 
     @Autowired NewsCollectionService collection;
-    @Autowired SteamBatchService batches;
+    @Autowired NewsBatchService batches;
     @Autowired DeliveryService sender;
     @Autowired DeliveryRepository deliveries;
     @Autowired FavoriteService favorites;
@@ -63,8 +63,8 @@ class NotificationIntegrationTest {
     }
 
     private void queueOne() {
-        batches.store(gameId, List.of(OLD));
-        batches.store(gameId, List.of(OLD, NEW));
+        batches.storeSteam(gameId, List.of(OLD));
+        batches.storeSteam(gameId, List.of(OLD, NEW));
     }
 
     private int count() {
@@ -73,6 +73,40 @@ class NotificationIntegrationTest {
 
     private String state() {
         return db.queryForObject("SELECT status FROM notification_deliveries", String.class);
+    }
+
+    @Test
+    void sourcesWithTheSameExternalIdsKeepSeparateBaselinesAndDeliveries() {
+        batches.storeSteam(gameId, List.of(OLD));
+        var first = new Announcement("1", "First iOS version", OLD.url(), NOW.minusSeconds(1));
+        var next = new Announcement("2", "New iOS version", NEW.url(), NOW);
+        assertThat(batches.storeAppStoreRelease(gameId, first)).isOne();
+        assertThat(count()).isZero();
+        batches.storeSteam(gameId, List.of(NEW));
+        assertThat(batches.storeAppStoreRelease(gameId, next)).isOne();
+        assertThat(count()).isEqualTo(2);
+        sender.dispatchNext();
+        sender.dispatchNext();
+        verify(discord).send("Counter-Strike 2", NEW.title(), NEW.url());
+        verify(discord).send("Counter-Strike 2", next.title(), next.url());
+    }
+
+    @Test
+    void queueSummaryDistinguishesOverdueRetriesAndTerminalResults() {
+        queueOne();
+        assertThat(deliveries.summary(NOW.plusSeconds(7)).oldestDueSeconds()).isEqualTo(7L);
+        var queued = deliveries.claim("discord-test", NOW, 3).orElseThrow();
+        assertThat(deliveries.summary(NOW).sending()).isOne();
+        deliveries.finish(queued, "FAILED", "HTTP_503", null, NOW.plusSeconds(30), null);
+        assertThat(deliveries.summary(NOW))
+                .isEqualTo(new DeliveryRepository.QueueSummary(1, 0, 0, 0, null));
+        var retry = deliveries.claim("discord-test", NOW.plusSeconds(30), 3).orElseThrow();
+        deliveries.finish(retry, "FAILED", "HTTP_400", null, null, null);
+        batches.storeSteam(gameId, List.of(item("3")));
+        assertThat(deliveries.claim("discord-test", NOW, 3)).isPresent();
+        assertThat(deliveries.claim("discord-test", NOW.plusSeconds(121), 3)).isEmpty();
+        assertThat(deliveries.summary(NOW.plusSeconds(121)))
+                .isEqualTo(new DeliveryRepository.QueueSummary(0, 0, 1, 1, null));
     }
 
     @Test
@@ -97,11 +131,11 @@ class NotificationIntegrationTest {
 
     @Test
     void emptyInitialFeedIsSuccessfulAndNonFavoritesAreNotBackfilled() {
-        batches.store(gameId, List.of());
+        batches.storeSteam(gameId, List.of());
         favorites.setFavorite(gameId, false);
-        batches.store(gameId, List.of(OLD));
+        batches.storeSteam(gameId, List.of(OLD));
         favorites.setFavorite(gameId, true);
-        batches.store(gameId, List.of(OLD, NEW));
+        batches.storeSteam(gameId, List.of(OLD, NEW));
         assertThat(count()).isOne();
         sender.dispatchNext();
         verify(discord).send("Counter-Strike 2", NEW.title(), NEW.url());
@@ -113,7 +147,7 @@ class NotificationIntegrationTest {
         queueOne();
         assertThat(count()).isZero();
         when(discord.destinationKey()).thenReturn(Optional.of("discord-test"));
-        batches.store(gameId, List.of(NEW, OLD));
+        batches.storeSteam(gameId, List.of(NEW, OLD));
         assertThat(count()).isZero();
     }
 
@@ -155,7 +189,7 @@ class NotificationIntegrationTest {
     @Test
     void rateLimitPausesTheDestinationAndRetryCanSucceed() {
         queueOne();
-        batches.store(gameId, List.of(item("3")));
+        batches.storeSteam(gameId, List.of(item("3")));
         when(discord.send(any(), any(), any())).thenReturn(new Result(RETRY, "HTTP_429", 90)).thenReturn(OK);
         sender.dispatchNext();
         when(clock.instant()).thenReturn(NOW.plusSeconds(89));

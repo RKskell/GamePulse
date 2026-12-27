@@ -47,7 +47,7 @@ class BrowseIntegrationTest {
     }
 
     private void insert(long gameId, int id, String title) {
-        news.insertSteamNews(gameId, Integer.toString(id), title, "https://example.org/" + id,
+        news.insertNews(gameId, "STEAM", Integer.toString(id), title, "https://example.org/" + id,
                 Instant.ofEpochSecond(1700000000L + id), Instant.now());
     }
 
@@ -125,6 +125,26 @@ class BrowseIntegrationTest {
         mvc.perform(get("/games/999999")).andExpect(status().isNotFound()).andExpect(view().name("error"));
         mvc.perform(get("/?page=abc")).andExpect(status().isBadRequest()).andExpect(view().name("error"));
         mvc.perform(get("/api/favorites")).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void healthReportsOnlyQueueTotalsAndConfiguration() throws Exception {
+        mvc.perform(get("/api/health")).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().json("""
+                        {"status":"UP","discordEnabled":false,"queue":{
+                          "scheduled":0,"sending":0,"failed":0,"unknown":0,"oldestDueSeconds":null}}
+                        """, org.springframework.test.json.JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void unknownPathsAndUnsupportedMethodsHaveConsistentErrors() throws Exception {
+        mvc.perform(get("/api/absent")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404)).andExpect(jsonPath("$.message").isNotEmpty());
+        mvc.perform(get("/absent")).andExpect(status().isNotFound()).andExpect(view().name("error"));
+        mvc.perform(post("/api/games")).andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", containsString("GET")))
+                .andExpect(jsonPath("$.status").value(405));
     }
 
     @Test

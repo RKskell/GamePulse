@@ -1,6 +1,7 @@
 package dev.gamepulse.external;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import dev.gamepulse.dto.Announcement;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;

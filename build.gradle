@@ -39,6 +39,18 @@ test {
     useJUnitPlatform()
 }
 
+tasks.register('endfieldCheck', Test) {
+    group = 'verification'
+    description = 'Check one KR App Store release using H2 and a mock Discord client.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    filter { includeTestsMatching 'dev.gamepulse.EndfieldIntegrationTest.collectRelease' }
+    systemProperty 'endfield.live', 'true'
+    outputs.upToDateWhen { false }
+    testLogging { showStandardStreams = true }
+}
+
 tasks.register('discordCheck', JavaExec) {
     group = 'verification'
     description = 'Send one Discord webhook connection check. Never runs during build or test.'

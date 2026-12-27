@@ -1,0 +1,47 @@
+# GamePulse 아키텍처
+
+한 대의 PC에서 Spring Boot 프로세스 하나와 MySQL 한 개를 실행한다. 웹 요청은 저장된 데이터를 읽으므로 Steam 응답을 기다리지 않는다.
+
+```mermaid
+flowchart LR
+    B["브라우저 / REST 클라이언트"] --> W["Spring MVC · Thymeleaf / JSON"]
+    W --> Q["FeedService · FavoriteService"]
+    Q --> DB[("MySQL 8.4")]
+    W --> H["읽기 전용 상태 집계"]
+    H --> DB
+    S["SteamScheduler"] --> C["NewsCollectionService"]
+    C --> A["SteamWebApiClient"] --> Steam["Steam Web API"]
+    C --> N["NewsBatchService"]
+    N -->|"공지와 발송 예약 함께 저장"| DB
+    D["DiscordScheduler"] --> F["DeliveryService"]
+    F -->|"선점 후 결과 기록"| DB
+    F --> P["DiscordWebhookClient"] --> Discord["Discord"]
+```
+
+## 요청과 데이터 흐름
+
+1. **조회** — 컨트롤러에서 검색어·ID·페이지를 검증한다. Spring Data JPA가 필요한 열만 읽고 내부 ID로 공지 순서의 동률을 해소한다. 화면에서는 한국 시간으로, [REST API](API.md)에서는 UTC로 표시한다.
+2. **수집** — 기본 1시간 간격으로 Steam 게임을 순회한다. HTTP 연결과 응답에는 각각 3초, 8초 제한을 둔다. 실패한 게임은 다음 주기에 재시도한다. 로그의 `Steam collection finished`에서 처리에 성공한 게임 수, 실패 수와 새 공지 수를 확인할 수 있다.
+3. **저장** — HTTP 호출이 끝나면 [NewsBatchService](../src/main/java/dev/gamepulse/service/NewsBatchService.java)가 게임 행을 잠근다. 첫 정상 수집 뒤에 발견한 신규 공지 중 관심 등록과 발송 설정을 모두 만족하는 건만 같은 트랜잭션에서 예약한다. 관심 변경도 같은 게임 행을 잠근다. [제약조건과 인덱스](ERD.md)는 동시 처리 시 중복을 막는다.
+4. **발송** — 활성화 시 수집과 발송 작업이 별도 스레드에서 실행될 수 있도록 스케줄러 풀 크기를 2로 둔다. 발송기는 직전 작업이 끝나고 5초 뒤 한 건을 확인한다. 선점 트랜잭션을 커밋한 뒤 Discord를 호출하고 결과를 기록한다.
+
+```mermaid
+stateDiagram-v2
+    [*] --> PENDING
+    PENDING --> CANCELLED: 관심 해제
+    PENDING --> SENDING: 선점 성공
+    SENDING --> SENT: 성공 응답
+    SENDING --> FAILED: 오류 응답이나 연결 실패
+    FAILED --> SENDING: 재시도 시각 도달
+    FAILED --> CANCELLED: 재시도 전 관심 해제
+    SENDING --> UNKNOWN: 결과 불명 또는 중단
+```
+
+최대 3회 시도하며 재시도 기본 대기는 30초와 120초다. 429 응답의 제한 시간이 더 길면 그 시간을 따른다. 발송 후 응답을 받지 못했거나 다음 선점 시 2분 이상 지난 발송 건은 `UNKNOWN`으로 두고 자동 재발송하지 않는다. 외부 서버의 처리와 DB 커밋 사이에 장애가 나면 전달 여부를 확정할 수 없다. 이미 선점한 발송은 관심 해제로 취소되지 않을 수 있다.
+
+## 운영 경계
+
+- `GET /api/health`는 알림 테이블을 읽어 DB 응답과 적체를 확인한다. 외부 서비스에 요청하지 않는다. 발송 지연이 커지면 대상 변경, 429 응답과 발송기 로그를 함께 확인한다.
+- 수집 주기 사이에 공지가 20건을 초과하면 이전 글을 놓칠 수 있다. 수집이 중단돼도 DB에 있던 공지는 조회할 수 있다.
+- [엔드필드 표본 테스트](../src/test/java/dev/gamepulse/EndfieldIntegrationTest.java)는 [Apple Lookup](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/LookupExamples.html)의 한국 스토어 최신 버전 하나를 별도 H2 및 모의 Discord로 검증한다. 일반 앱에는 이 출처를 호출하는 스케줄러가 없다. 웹 공지, 이벤트 및 다른 플랫폼의 업데이트는 이 응답으로 알 수 없다.
+- 기본 바인딩은 `127.0.0.1`이다. 같은 PC에서는 관심 목록이 공유된다. 공개 배포 전 사용자 인증, 리소스별 접근 권한, 사용자별 관심 목록과 알림 대상 분리, 비밀 관리, 로그 및 상태 API 접근 통제가 필요하다.

@@ -1,6 +1,8 @@
 package dev.gamepulse.repository;
 
 import dev.gamepulse.dto.Delivery;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,18 +15,39 @@ import java.util.Optional;
 
 @Repository
 public class DeliveryRepository {
+    private static final Logger log = LoggerFactory.getLogger(DeliveryRepository.class);
     private final JdbcTemplate jdbc;
 
     public DeliveryRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
-    public void enqueue(long gameId, String externalId, String destination, Instant now) {
+    public record QueueSummary(long scheduled, long sending, long failed, long unknown, Long oldestDueSeconds) {}
+
+    public QueueSummary summary(Instant now) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(next_attempt_at) AS scheduled,
+                       COUNT(CASE WHEN status = 'SENDING' THEN 1 END) AS sending,
+                       COUNT(CASE WHEN status = 'FAILED' AND next_attempt_at IS NULL THEN 1 END) AS failed,
+                       COUNT(CASE WHEN status = 'UNKNOWN' THEN 1 END) AS uncertain,
+                       MIN(next_attempt_at) AS earliest
+                FROM notification_deliveries
+                """, (rs, row) -> {
+            var earliest = rs.getObject("earliest", LocalDateTime.class);
+            var current = utc(now);
+            Long overdue = earliest == null || earliest.isAfter(current)
+                    ? null : ChronoUnit.SECONDS.between(earliest, current);
+            return new QueueSummary(rs.getLong("scheduled"), rs.getLong("sending"),
+                    rs.getLong("failed"), rs.getLong("uncertain"), overdue);
+        });
+    }
+
+    public void enqueue(long gameId, String source, String externalId, String destination, Instant now) {
         int rows = jdbc.update("""
                 INSERT INTO notification_deliveries (news_item_id, destination_key, status, next_attempt_at)
                 SELECT id, ?, 'PENDING', ? FROM news_items
-                WHERE game_id = ? AND source = 'STEAM' AND external_id = ?
-                """, destination, utc(now), gameId, externalId);
+                WHERE game_id = ? AND source = ? AND external_id = ?
+                """, destination, utc(now), gameId, source, externalId);
         if (rows != 1) {
             throw new IllegalStateException("Expected one stored announcement");
         }
@@ -41,10 +64,13 @@ public class DeliveryRepository {
     @Transactional
     public Optional<Delivery> claim(String destination, Instant now, int maxAttempts) {
         // An interrupted POST cannot safely be replayed after a process restart.
-        jdbc.update("""
+        int interrupted = jdbc.update("""
                 UPDATE notification_deliveries SET status = 'UNKNOWN', last_error = 'WORKER_INTERRUPTED'
                 WHERE destination_key = ? AND status = 'SENDING' AND attempted_at <= ?
                 """, destination, utc(now.minusSeconds(120)));
+        if (interrupted > 0) {
+            log.warn("Marked {} interrupted Discord deliveries UNKNOWN", interrupted);
+        }
         var candidates = jdbc.query("""
                 SELECT d.id, d.attempt_count, g.name, n.title, n.source_url
                 FROM notification_deliveries d

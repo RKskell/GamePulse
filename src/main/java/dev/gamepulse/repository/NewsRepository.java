@@ -26,19 +26,22 @@ public interface NewsRepository extends Repository<NewsItem, Long> {
             """)
     Slice<NewsView> search(Long gameId, String q, boolean favoritesOnly, Pageable pageable);
 
-    @Query("select n.externalId from NewsItem n where n.game.id = ?1 and n.source = 'STEAM' and n.externalId in ?2")
-    List<String> existingSteamIds(long gameId, List<String> ids);
+    @Query("select n.externalId from NewsItem n where n.game.id = ?1 and n.source = ?2 and n.externalId in ?3")
+    List<String> existingIds(long gameId, String source, List<String> ids);
+
+    @Query("select max(n.publishedAt) from NewsItem n where n.game.id = ?1 and n.source = ?2")
+    Instant lastPublishedAt(long gameId, String source);
 
     // A concurrent insert of the same announcement must preserve the first collection time.
     @Transactional
     @Modifying
     @Query(value = """
             INSERT INTO news_items (game_id, source, external_id, title, source_url, published_at, collected_at)
-            VALUES (?1, 'STEAM', ?2, ?3, ?4, ?5, ?6)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
             ON DUPLICATE KEY UPDATE id = id
             """, nativeQuery = true)
-    void insertSteamNews(long gameId, String externalId, String title, String sourceUrl,
-                         Instant publishedAt, Instant collectedAt);
+    void insertNews(long gameId, String source, String externalId, String title, String sourceUrl,
+                    Instant publishedAt, Instant collectedAt);
 
     long count();
 }

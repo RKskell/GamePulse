@@ -1,7 +1,7 @@
 package dev.gamepulse;
 
 import dev.gamepulse.external.SteamNewsClient;
-import dev.gamepulse.external.SteamNewsClient.Announcement;
+import dev.gamepulse.dto.Announcement;
 import dev.gamepulse.repository.NewsRepository;
 import dev.gamepulse.service.FeedService;
 import dev.gamepulse.service.NewsCollectionService;
