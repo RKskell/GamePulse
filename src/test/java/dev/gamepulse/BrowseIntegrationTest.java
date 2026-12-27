@@ -128,6 +128,26 @@ class BrowseIntegrationTest {
     }
 
     @Test
+    void trailersCoverEveryGameAndSupportFavoritesAndSearch() throws Exception {
+        long endfield = feed.games("엔드필드").getFirst().id();
+        mvc.perform(get("/api/trailers")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(14))
+                .andExpect(jsonPath("$[0].watchUrl").value("https://www.youtube.com/watch?v=qZijew4BVvs"));
+        mvc.perform(get("/trailers").param("gameId", Long.toString(endfield)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("data-video=\"qZijew4BVvs\"")))
+                .andExpect(content().string(not(containsString("data-video=\"nSE38xjMLqE\""))))
+                .andExpect(content().string(not(containsString("<iframe"))));
+        mvc.perform(get("/games/{id}", endfield)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("https://endfield.gryphline.com/ko-kr/news")));
+        mvc.perform(post("/api/favorites/{id}", endfield)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/trailers?favoritesOnly=true")).andExpect(jsonPath("$.length()").value(3));
+        mvc.perform(get("/api/trailers?q=ENDfield&favoritesOnly=true")).andExpect(jsonPath("$.length()").value(1));
+        mvc.perform(get("/api/trailers?gameId=-1")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/trailers?gameId=99999")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void healthReportsOnlyQueueTotalsAndConfiguration() throws Exception {
         mvc.perform(get("/api/health")).andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))

@@ -1,7 +1,6 @@
 package dev.gamepulse;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import dev.gamepulse.external.AppStoreClient;
 import dev.gamepulse.dto.Announcement;
 import dev.gamepulse.external.DiscordWebhookClient;
 import dev.gamepulse.service.DeliveryService;
@@ -17,12 +16,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,7 +40,7 @@ class EndfieldIntegrationTest {
               "currentVersionReleaseDate":"2026-11-24T22:15:50Z"}]}
             """;
 
-    @Autowired ObjectMapper json;
+    @Autowired AppStoreClient apple;
     @Autowired JdbcTemplate db;
     @Autowired FeedService feed;
     @Autowired FavoriteService favorites;
@@ -56,35 +49,14 @@ class EndfieldIntegrationTest {
     @Autowired MockMvc mvc;
     @MockitoBean DiscordWebhookClient discord;
 
-    private String lookup() throws Exception {
-        var uri = URI.create("https://itunes.apple.com/lookup?id=" + APP_ID + "&country=kr");
-        try (var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build()) {
-            var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(12)).GET().build();
-            var response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            assertThat(response.statusCode()).isEqualTo(200);
-            return response.body();
-        }
-    }
-
-    private Announcement parse(String body) throws Exception {
-        JsonNode results = json.readTree(body).path("results");
-        JsonNode release = results.path(0);
-        String version = release.path("version").asText("");
-        if (results.size() != 1 || release.path("trackId").asLong() != APP_ID
-                || !version.matches("[0-9]+([.][0-9]+)*") || version.length() > 48) {
-            throw new IllegalArgumentException("Missing or unexpected App Store release");
-        }
-        return new Announcement(APP_ID + ":" + version, "iOS 버전 " + version + " 업데이트", LINK,
-                Instant.parse(release.path("currentVersionReleaseDate").asText()));
-    }
-
     @Test
     void collectRelease() throws Exception {
         boolean live = Boolean.getBoolean("endfield.live");
-        var release = parse(live ? lookup() : SAMPLE);
-        db.update("INSERT INTO games(name) VALUES (?)", NAME);
+        var release = live ? apple.fetch(APP_ID) : apple.parse(APP_ID, SAMPLE);
+
         var game = feed.games("엔드필드").getFirst();
         assertThat(game.steamAppId()).isNull();
+        assertThat(game.appStoreId()).isEqualTo(APP_ID);
         favorites.setFavorite(game.id(), true);
         when(discord.destinationKey()).thenReturn(Optional.of("mock"));
         when(discord.send(any(), any(), any())).thenReturn(
@@ -116,8 +88,8 @@ class EndfieldIntegrationTest {
 
     @Test
     void rejectsEmptyOrWrongAppResponses() {
-        assertThatThrownBy(() -> parse("{\"results\":[]}")).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> parse(SAMPLE.replace("6752642477", "123")))
-                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> apple.parse(APP_ID, "{\"results\":[]}")).isInstanceOf(org.springframework.web.client.RestClientException.class);
+        assertThatThrownBy(() -> apple.parse(APP_ID, SAMPLE.replace("6752642477", "123")))
+                .isInstanceOf(org.springframework.web.client.RestClientException.class);
     }
 }

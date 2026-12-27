@@ -5,6 +5,14 @@
 ```mermaid
 erDiagram
     games ||--o{ news_items : "공지"
+    games ||--o{ trailers : "공식 영상"
+    trailers {
+        bigint id PK
+        bigint game_id FK
+        varchar video_id UK
+        varchar title
+        varchar category
+    }
     games ||--o| favorite_games : "관심 등록"
     news_items ||--o{ notification_deliveries : "대상별 알림"
     notification_deliveries {
@@ -26,6 +34,8 @@ erDiagram
         bigint id PK
         varchar name
         bigint steam_app_id UK "다른 공급자를 위해 NULL 허용"
+        bigint app_store_id UK "한국 스토어 앱 번호"
+        varchar official_news_url "공식 홈페이지 공지 링크"
         boolean steam_initialized
         datetime created_at
         datetime updated_at
@@ -44,7 +54,8 @@ erDiagram
 
 - [Steam ISteamNews](https://partner.steamgames.com/doc/webapi/ISteamNews)는 앱 단위로 조회되며 문서에서 `gid`의 앱 간 유일성을 보장하지 않는다. 한 공지가 여러 게임에 올라올 수 있어 `(game_id, source, external_id)` 조합에 UNIQUE를 건다. 숫자 범위 손실을 피하려고 `gid`는 문자열로 보존한다.
 - `published_at`은 출처의 게시 시각, `collected_at`은 최초 저장 시각이다. 모두 UTC로 보관한다. 최신순 정렬은 게시 시각과 내부 ID를 사용한다.
-- 게임과 출처가 다르면 외부 ID가 같아도 다른 공지다. 발송 예약도 세 열을 모두 비교해 공지를 찾는다. 한국 App Store 표본 테스트에서는 `steam_app_id`를 비워 두고 `source=APP_STORE_KR`, `external_id=앱번호:버전`을 사용한다. 첫 출시 정보는 기준으로만 저장하며 이후에는 기존 최신 출시 시각보다 늦은 버전만 처리한다. `steam_initialized`는 Steam 전용이다.
+- 게임이나 출처가 다르면 외부 ID가 같아도 다른 공지다. 발송 예약도 세 열을 모두 비교한다. 한국 App Store는 `source=APP_STORE_KR`, `external_id=앱번호:버전`을 사용한다. 첫 출시 정보는 기준으로만 저장하며 이후에는 기존 최신 출시 시각보다 늦은 버전만 처리한다. `steam_initialized`는 Steam 전용이다.
+- V6은 기존 게임을 유지하고 한국 App Store 게임 4종과 직접 선정한 트레일러 정보를 추가한다. 영상 행은 출처별 앱 번호로 게임을 찾는다. YouTube API가 돌려준 추가 검색 결과는 메모리에서만 다룬다.
 - 제목과 원문 URL을 수집하며 본문과 요약은 저장하지 않는다.
 - 게임별 첫 정상 Steam 수집은 기존 공지 적재로 처리한다. V5 적용 시 이미 Steam 공지가 있는 게임은 초기화된 것으로 간주한다. 이후 게임 행을 잠그고 기존 외부 ID를 확인한 뒤 새 공지와 발송 대기 행을 같은 트랜잭션에 기록한다.
 - `(news_item_id, destination_key)`가 UNIQUE다. 대상은 Discord 웹훅의 숫자 ID로 구분하며 URL이나 토큰은 저장하지 않는다. 관심 해제 시 대기 및 재시도 예정 건은 취소한다.

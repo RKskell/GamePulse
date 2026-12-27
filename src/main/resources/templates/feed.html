@@ -18,6 +18,7 @@
             <div>
                 <h1 th:text="${title}"></h1>
                 <small th:if="${game?.steamAppId != null}" th:text="|Steam App ID · ${game.steamAppId}|"></small>
+                <small th:if="${game?.appStoreId != null}">한국 App Store · iOS 버전 소식</small>
             </div>
         </div>
         <th:block th:if="${section == 'detail'}">
@@ -26,7 +27,12 @@
         <a class="more" th:if="${section == 'favorites'}" href="/games">게임 찾기 →</a>
     </div>
 
+    <div class="game-links" th:if="${section == 'detail'}">
+        <a th:href="@{/trailers(gameId=${game.id})}">▶ 트레일러 보기</a>
+        <a th:if="${game.officialNewsUrl != null}" th:href="${game.officialNewsUrl}" target="_blank" rel="noopener noreferrer">공식 공지 · 이벤트 ↗</a>
+    </div>
     <th:block th:if="${section == 'favorites'}">
+        <a class="more saved-trailers" th:unless="${games.isEmpty()}" href="/trailers?favoritesOnly=true">▶ 관심 게임 트레일러</a>
         <div class="empty" th:if="${games.isEmpty()}">
             <p>아직 관심 게임이 없습니다.</p>
             <a href="/games">게임 목록에서 관심 게임 선택하기 →</a>
@@ -65,7 +71,9 @@
                 <li class="game-row" th:each="g : ${games}">
                     <a class="identity" th:href="@{/games/{id}(id=${g.id})}">
                         <span th:replace="~{fragments :: icon(${g.steamAppId})}"></span>
-                        <strong th:text="${g.name}"></strong>
+                        <div><strong th:text="${g.name}"></strong>
+                            <small class="provider" th:text="${g.appStoreId != null ? 'App Store · KR' : 'Steam'}"></small>
+                        </div>
                     </a>
                     <form th:replace="~{fragments :: toggle(${g}, ${favoriteIds.contains(g.id)})}"></form>
                 </li>
@@ -80,7 +88,8 @@
                     <div class="copy">
                         <div class="meta">
                             <a th:href="@{/games/{id}(id=${item.gameId})}" th:text="${item.gameName}"></a>
-                            <span th:text="${item.source}"></span>
+                            <span th:text="${item.source == 'APP_STORE_KR' ? 'App Store · KR' : 'Steam'}"></span>
+                            <span th:text="${item.category().label()}"></span>
                             <time th:datetime="${item.publishedAt}" th:text="${item.publishedInSeoul()}"></time>
                         </div>
                         <h2><a class="source" th:href="${item.sourceUrl}" target="_blank" rel="noopener noreferrer">
@@ -98,6 +107,6 @@
         </th:block>
     </th:block>
 </main>
-<footer class="wrap">Steam Web API에서 제공한 공지입니다. GamePulse는 Valve와 제휴하지 않은 개인 프로젝트입니다.</footer>
+<footer class="wrap">Steam Web API 및 한국 App Store에서 제공한 정보입니다. GamePulse는 Valve와 제휴하지 않은 개인 프로젝트입니다.</footer>
 </body>
 </html>

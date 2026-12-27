@@ -12,6 +12,7 @@
         <nav aria-label="기본 메뉴">
             <a href="/" th:attr="aria-current=${section == 'home' ? 'page' : null}">최신 공지</a>
             <a href="/games" th:attr="aria-current=${section == 'games' or section == 'detail' ? 'page' : null}">게임 목록</a>
+            <a href="/trailers" th:attr="aria-current=${section == 'trailers' ? 'page' : null}">트레일러</a>
             <a href="/favorites" th:attr="aria-current=${section == 'favorites' ? 'page' : null}">관심 게임</a>
         </nav>
     </div>

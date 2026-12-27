@@ -1,0 +1,38 @@
+.video-count { color: var(--accent); font-size: 14px; font-weight: 650; }
+.only { display: flex; align-items: center; gap: 6px; font-size: 14px; padding: 0 8px; cursor: pointer; }
+.only input { width: 16px; height: 16px; accent-color: var(--accent); }
+.only:focus-within { outline: 2px solid var(--accent); }
+.gallery { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 30px 20px; }
+.clip { display: block; }
+.poster { position: relative; aspect-ratio: 16 / 9; background: var(--panel); border-radius: 12px; overflow: hidden; }
+.poster img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.poster svg { position: absolute; left: 10px; bottom: 9px; }
+.clip h2 { line-height: 1.4; margin-top: 12px; }
+.meta { margin-top: 6px; }
+.meta span { border-left: 1px solid #48556a; padding-left: 10px; }
+dialog { background: var(--panel); color: inherit; width: min(94vw,920px); max-height: 95dvh; padding: 0;
+    border: 1px solid #3b4657; border-radius: 14px; }
+dialog::backdrop { background: #030810da; }
+body:has(dialog[open]) { overflow: hidden; }
+.player-bar, .steps { display: flex; align-items: center; gap: 8px; }
+.player-bar { justify-content: space-between; padding: 14px 18px; }
+.player-bar small { color: var(--accent); }
+.player-bar h2 { margin: 0; }
+.player-bar button { min-height: 36px; padding: 0 12px; background: #253044; color: white; font-size: 14px; }
+.player-bar button:disabled { opacity: .4; cursor: default; }
+#closePlayer { flex: none; font-size: 24px; }
+iframe { display: block; width: 100%; aspect-ratio: 16/9; min-height: 200px; background: black; border: 0; }
+footer a { margin-left: 8px; text-decoration: underline; }
+@media (max-width: 840px) {
+    .gallery { grid-template-columns: repeat(2, minmax(0,1fr)); }
+    .search { flex-wrap: wrap; }
+    .field { flex-basis: 45%; }
+}
+@media (max-width: 620px) {
+    .search { justify-content: space-between; }
+    .field { flex: 1 0 100%; }
+    .player-bar { flex-wrap: wrap; font-size: 13px; padding: 10px; }
+    .player-bar > div:first-child { flex: 1; }
+    .player-bar button { padding: 0 8px; }
+    .gallery { grid-template-columns: minmax(0,1fr); gap: 24px; }
+}

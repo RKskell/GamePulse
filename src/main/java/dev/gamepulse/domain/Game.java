@@ -12,6 +12,8 @@ public class Game {
     private Long id;
     private String name;
     private Long steamAppId;
+    private Long appStoreId;
+    private String officialNewsUrl;
     private boolean steamInitialized;
     private Instant createdAt;
     private Instant updatedAt;

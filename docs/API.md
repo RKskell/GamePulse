@@ -7,6 +7,7 @@
 | GET | `/api/games` | `q` | 200 · 이름순 게임 배열 |
 | GET | `/api/games/{id}` | — | 200 · 게임 한 건 |
 | GET | `/api/news` | `q`, `gameId`, `favoritesOnly`, `page`, `size` | 200 · 공지 배열 |
+| GET | `/api/trailers` | `q`, `gameId`, `favoritesOnly` | 200 · 트레일러 배열 |
 | GET | `/api/games/{id}/news` | `q`, `page`, `size` | 200 · 해당 게임 공지 배열 |
 | GET | `/api/favorites` | — | 200 · 관심 게임 배열 |
 | POST | `/api/favorites/{gameId}` | — | 204 · 관심 등록 |
@@ -23,7 +24,7 @@
 `GET /api/games?q=dota`의 예시다. 실제 내부 ID는 환경에 따라 다를 수 있다. Steam에 연결되지 않은 게임은 `steamAppId`가 `null`일 수 있다.
 
 ```json
-[{"id":2,"name":"Dota 2","steamAppId":570}]
+[{"id":2,"name":"Dota 2","steamAppId":570,"appStoreId":null,"officialNewsUrl":null}]
 ```
 
 `GET /api/news?gameId=2&q=update&page=0&size=1`의 예시다. `publishedAt`은 원본 게시 시각이고 `collectedAt`은 첫 저장 시각이다. 외부 ID는 문자열이다.
@@ -31,11 +32,27 @@
 ```json
 [{
   "id": 42, "gameId": 2, "gameName": "Dota 2", "steamAppId": 570,
-  "source": "STEAM", "externalId": "123456789",
+  "source": "STEAM", "category": "UPDATE", "externalId": "123456789",
   "title": "Update", "sourceUrl": "https://example.org/update",
   "publishedAt": "2026-01-01T00:00:00Z", "collectedAt": "2026-01-01T00:10:00Z"
 }]
 ```
+
+게임의 `appStoreId`는 한국 스토어 조회에 쓰는 앱 번호이며 `officialNewsUrl`은 공식 공지 목록으로 연결된다. 공지 출처는 `STEAM` 또는 `APP_STORE_KR`이다. 분류는 `MAINTENANCE`, `EVENT`, `UPDATE`, `NEWS` 중 하나다. 스토어는 업데이트로 분류하며 Steam은 이 순서대로 제목의 키워드를 확인한다.
+
+### 트레일러
+
+`GET /api/trailers?q=Endfield` 응답 예시다. 게임 이름·제목·분류에서 대소문자를 구분하지 않고 검색한다. 영상 목록은 페이지 구분 없이 반환하며 관심 게임 필터도 지원한다.
+
+```json
+[{
+  "gameId":6, "gameName":"명일방주: 엔드필드", "videoId":"qZijew4BVvs",
+  "title":"정식 출시 PV · Back to Endfield", "category":"출시",
+  "publishedAt":null, "watchUrl":"https://www.youtube.com/watch?v=qZijew4BVvs"
+}]
+```
+
+YouTube Data API로 조회한 영상은 게시 시각 내림차순, 직접 선별한 영상은 등록 순으로 이어진다. 같은 영상 ID는 한 번만 반환한다. 직접 선별한 영상에는 게시 시각을 추정해 넣지 않으므로 `publishedAt`이 `null`이다. 검색할 때마다 외부 API를 호출하지 않는다.
 
 ## 상태 확인
 

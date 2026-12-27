@@ -1,17 +1,20 @@
 package dev.gamepulse.service;
 
 import dev.gamepulse.dto.Announcement;
+import dev.gamepulse.domain.NewsCategory;
 import dev.gamepulse.external.DiscordWebhookClient;
 import dev.gamepulse.repository.DeliveryRepository;
 import dev.gamepulse.repository.FavoriteRepository;
 import dev.gamepulse.repository.GameRepository;
 import dev.gamepulse.repository.NewsRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class NewsBatchService {
@@ -22,15 +25,18 @@ public class NewsBatchService {
     private final DeliveryRepository deliveries;
     private final DiscordWebhookClient discord;
     private final Clock clock;
+    private final Set<NewsCategory> categories;
 
     public NewsBatchService(GameRepository games, NewsRepository news, FavoriteRepository favorites,
-                            DeliveryRepository deliveries, DiscordWebhookClient discord, Clock clock) {
+                            DeliveryRepository deliveries, DiscordWebhookClient discord, Clock clock,
+                            @Value("${gamepulse.discord.categories}") Set<NewsCategory> categories) {
         this.games = games;
         this.news = news;
         this.favorites = favorites;
         this.deliveries = deliveries;
         this.discord = discord;
         this.clock = clock;
+        this.categories = categories;
     }
 
     @Transactional
@@ -66,7 +72,8 @@ public class NewsBatchService {
                 continue;
             }
             news.insertNews(gameId, source, item.externalId(), item.title(), item.url(), item.publishedAt(), clock.instant());
-            destination.ifPresent(key -> deliveries.enqueue(gameId, source, item.externalId(), key, clock.instant()));
+            destination.filter(key -> categories.contains(NewsCategory.classify(source, item.title())))
+                    .ifPresent(key -> deliveries.enqueue(gameId, source, item.externalId(), key, clock.instant()));
             added++;
         }
         return added;

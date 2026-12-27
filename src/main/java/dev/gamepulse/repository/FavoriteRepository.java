@@ -11,7 +11,7 @@ import java.util.List;
 public interface FavoriteRepository extends Repository<FavoriteGame, Long> {
 
     @Query("""
-            select new dev.gamepulse.dto.GameView(g.id, g.name, g.steamAppId)
+            select new dev.gamepulse.dto.GameView(g.id, g.name, g.steamAppId, g.appStoreId, g.officialNewsUrl)
             from Game g join FavoriteGame f on f.gameId = g.id
             order by g.name, g.id
             """)

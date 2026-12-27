@@ -72,8 +72,12 @@ h2 { font-size: 17px; margin-top: 5px; font-weight: 600; }
 .empty { text-align: center; padding: 48px 20px; background: var(--panel); border-radius: 10px; }
 .empty a { display: inline-block; margin-top: 12px; }
 .pager { justify-content: center; margin-top: 28px; }
+.provider { display: block; margin-top: 3px; }
+.game-links, .saved-trailers { display: flex; flex-wrap: wrap; gap: 18px; margin-bottom: 22px; color: var(--accent); font-size: 14px; }
+.game-links a:hover, .saved-trailers:hover { text-decoration: underline; }
 footer { padding: 32px 0; }
 @media (max-width: 620px) {
+    header nav { gap: clamp(9px, 4vw, 24px); font-size: 14px; flex-wrap: wrap; justify-content: center; }
     .bar { flex-direction: column; padding-top: 12px; gap: 0; }
     header nav a { padding: 12px 0; }
     main { padding-top: 26px; }

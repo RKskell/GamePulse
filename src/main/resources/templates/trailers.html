@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>트레일러 · GamePulse</title>
+    <link rel="stylesheet" href="/feed.css">
+    <link rel="stylesheet" href="/trailers.css">
+    <script src="/trailers.js" defer></script>
+</head>
+<body>
+<header th:replace="~{fragments :: header('trailers')}"></header>
+<main class="wrap">
+    <div class="heading">
+        <h1>트레일러</h1>
+        <span class="video-count" th:text="|영상 ${trailers.size()}편|"></span>
+    </div>
+    <form role="search" method="get" action="/trailers" class="search">
+        <select name="gameId" aria-label="게임 필터">
+            <option value="">전체 게임</option>
+            <option th:each="g : ${games}" th:value="${g.id}" th:text="${g.name}" th:selected="${g.id == gameId}"></option>
+        </select>
+        <label class="field">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+            </svg>
+            <input type="search" name="q" maxlength="100" th:value="${q}" aria-label="게임 또는 영상 검색" placeholder="게임, 영상 제목, 분류 검색">
+        </label>
+        <label class="only"><input type="checkbox" name="favoritesOnly" value="true" th:checked="${favoritesOnly}"> 관심 게임만</label>
+        <button type="submit">검색</button>
+    </form>
+    <div class="caption">
+        <span>공식 채널 · YouTube</span>
+        <a th:if="${!q.isEmpty() or gameId != null or favoritesOnly}" href="/trailers">검색 초기화 ↺</a>
+    </div>
+    <div class="empty" th:if="${trailers.isEmpty()}">
+        <p>조건에 맞는 영상이 없습니다.</p>
+        <a th:if="${favoritesOnly}" href="/games">관심 게임 선택하기 →</a>
+        <a th:unless="${favoritesOnly}" href="/trailers">모든 영상 보기 →</a>
+    </div>
+    <div class="gallery">
+        <article th:each="clip : ${trailers}">
+            <a class="clip" th:href="${clip.watchUrl()}" target="_blank" rel="noopener noreferrer"
+               th:attr="data-video=${clip.videoId},data-title=${clip.title},data-game=${clip.gameName}"
+               th:aria-label="|${clip.gameName} · ${clip.title} 재생|">
+                <div class="poster">
+                    <img alt="" loading="lazy" th:src="|https://i.ytimg.com/vi/${clip.videoId}/hqdefault.jpg|">
+                    <svg width="42" height="42" viewBox="0 0 40 40" aria-hidden="true">
+                        <circle cx="20" cy="20" r="19" fill="#080f1b" fill-opacity=".84"/>
+                        <path d="M16 12.5 28 20 16 27.5Z" fill="currentColor"/>
+                    </svg>
+                </div>
+                <h2 th:text="${clip.title}"></h2>
+            </a>
+            <div class="meta">
+                <a th:href="@{/games/{id}(id=${clip.gameId})}" th:text="${clip.gameName}"></a>
+                <span th:text="${clip.category}"></span>
+            </div>
+        </article>
+    </div>
+</main>
+<dialog id="player" aria-labelledby="clipTitle">
+    <div class="player-bar">
+        <div><small id="clipGame"></small><h2 id="clipTitle"></h2></div>
+        <button type="button" id="closePlayer" aria-label="닫기" autofocus>×</button>
+    </div>
+    <div id="screen"></div>
+    <div class="player-bar">
+        <a class="more" id="original" target="_blank" rel="noopener noreferrer">YouTube에서 보기 ↗</a>
+        <div class="steps">
+            <button type="button" id="prevClip">← 이전</button>
+            <button type="button" id="nextClip">다음 →</button>
+        </div>
+    </div>
+</dialog>
+<footer class="wrap">영상은 YouTube에서 재생됩니다. 재생이 제한되면 YouTube에서 직접 열어 주세요.
+    <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube 약관</a>
+    <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google 개인정보처리방침</a>
+</footer>
+</body>
+</html>
