@@ -32,7 +32,7 @@ import static org.mockito.Mockito.*;
 })
 @Transactional
 class NotificationIntegrationTest {
-    private static final Instant NOW = Instant.parse("2026-12-27T00:00:00Z");
+    private static final Instant NOW = Instant.parse("2026-12-27T00:00:00.123456900Z");
     private static final Announcement OLD = item("1");
     private static final Announcement NEW = item("2");
     private static final Result OK = new Result(SENT, null, 0);

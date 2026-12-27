@@ -19,7 +19,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,11 +31,19 @@ import static org.assertj.core.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class NotificationRestartTest {
+    // A DATETIME(6) column may round this instant up to the next microsecond.
+    private static final Instant NOW = Instant.parse("2026-12-27T00:00:00.123456900Z");
     private final String url = "jdbc:h2:mem:" + UUID.randomUUID()
             + ";MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
 
     @TestConfiguration(proxyBeanMethods = false)
     static class FakeTransport {
+        @Bean
+        @Primary
+        Clock testClock() {
+            return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
+
         @Bean
         @Primary
         DiscordWebhookClient testDiscord() {
@@ -56,7 +66,7 @@ class NotificationRestartTest {
     }
 
     private Announcement item(String id) {
-        return new Announcement(id, "News " + id, "https://example.org/" + id, Instant.now());
+        return new Announcement(id, "News " + id, "https://example.org/" + id, NOW);
     }
 
     @Test
@@ -71,7 +81,7 @@ class NotificationRestartTest {
             first.getBean(DeliveryService.class).dispatchNext();
             verify(first.getBean(DiscordWebhookClient.class)).send("Dota 2", "News 2", "https://example.org/2");
             batches.store(id, List.of(item("3"), item("4")));
-            assertThat(first.getBean(DeliveryRepository.class).claim("test", Instant.now(), 3)).isPresent();
+            assertThat(first.getBean(DeliveryRepository.class).claim("test", NOW, 3)).isPresent();
         }
         try (var next = start()) {
             var sender = next.getBean(DeliveryService.class);
