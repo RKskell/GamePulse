@@ -57,6 +57,12 @@ li:first-child { border-top: 1px solid var(--line); }
 .meta a { color: var(--accent); font-weight: 600; }
 .meta a:hover { text-decoration: underline; }
 .meta span { font-size: 11px; letter-spacing: .05em; }
+.meta .topic { color: #c5d3e2; padding: 2px 7px; background: #222e3d; border-radius: 5px; }
+.official-topics { margin-bottom: 18px; }
+.official-topics p { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
+.official-topics nav { flex-wrap: wrap; gap: 8px; font-size: 14px; }
+.official-topics a { padding: 6px 12px; border: 1px solid var(--line); border-radius: 18px; }
+.official-topics a[aria-current] { border-color: #437366; background: #15312f; }
 time { font-variant-numeric: tabular-nums; }
 h2 { font-size: 17px; margin-top: 5px; font-weight: 600; }
 .source { display: flex; align-items: center; justify-content: space-between; gap: 16px; }

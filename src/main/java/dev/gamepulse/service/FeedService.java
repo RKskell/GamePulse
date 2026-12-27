@@ -1,5 +1,7 @@
 package dev.gamepulse.service;
 
+import dev.gamepulse.domain.NewsCategory;
+
 import dev.gamepulse.dto.GameView;
 import dev.gamepulse.dto.NewsView;
 import dev.gamepulse.repository.GameRepository;
@@ -35,9 +37,15 @@ public class FeedService {
     }
 
     public Slice<NewsView> search(Long gameId, String q, boolean favoritesOnly, int page, int size) {
+        return search(gameId, q, favoritesOnly, page, size, null);
+    }
+
+    public Slice<NewsView> search(Long gameId, String q, boolean favoritesOnly, int page, int size,
+                                  NewsCategory officialTopic) {
         if (gameId != null) {
             game(gameId);
         }
-        return news.search(gameId, q.strip(), favoritesOnly, PageRequest.of(page, size));
+        return news.search(gameId, q.strip(), favoritesOnly, officialTopic == null ? null : officialTopic.name(),
+                PageRequest.of(page, size));
     }
 }

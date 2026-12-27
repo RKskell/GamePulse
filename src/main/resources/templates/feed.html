@@ -18,7 +18,7 @@
             <div>
                 <h1 th:text="${title}"></h1>
                 <small th:if="${game?.steamAppId != null}" th:text="|Steam App ID · ${game.steamAppId}|"></small>
-                <small th:if="${game?.appStoreId != null}">한국 App Store · iOS 버전 소식</small>
+                <small th:if="${game?.appStoreId != null}" th:text="${endfield == true ? '한국 공식 공지 · iOS 버전 소식' : '한국 App Store · iOS 버전 소식'}"></small>
             </div>
         </div>
         <th:block th:if="${section == 'detail'}">
@@ -31,6 +31,16 @@
         <a th:href="@{/trailers(gameId=${game.id})}">▶ 트레일러 보기</a>
         <a th:if="${game.officialNewsUrl != null}" th:href="${game.officialNewsUrl}" target="_blank" rel="noopener noreferrer">공식 공지 · 이벤트 ↗</a>
     </div>
+    <section class="official-topics" th:if="${endfield == true}" aria-label="공식 공지 분류">
+        <p th:text="${noticeStatus}"></p>
+        <nav aria-label="소식 필터">
+            <a th:href="@{${path}(q=${q})}" th:attr="aria-current=${officialTopic == null ? 'page' : null}">전체 소식</a>
+            <a th:each="topic : ${T(dev.gamepulse.domain.NewsCategory).values()}"
+               th:href="@{${path}(q=${q},officialTopic=${topic.name()})}"
+               th:attr="aria-current=${officialTopic == topic ? 'page' : null}"
+               th:text="${topic.name() == 'NEWS' ? '기타 공지' : topic.label()}"></a>
+        </nav>
+    </section>
     <th:block th:if="${section == 'favorites'}">
         <a class="more saved-trailers" th:unless="${games.isEmpty()}" href="/trailers?favoritesOnly=true">▶ 관심 게임 트레일러</a>
         <div class="empty" th:if="${games.isEmpty()}">
@@ -47,6 +57,7 @@
 
     <th:block th:if="${section != 'favorites' or !games.isEmpty()}">
         <form role="search" method="get" class="search" th:action="${path}">
+            <input type="hidden" name="officialTopic" th:if="${officialTopic != null}" th:value="${officialTopic.name()}">
             <select name="gameId" aria-label="게임 필터" th:if="${section == 'home'}">
                 <option value="">전체 게임</option>
                 <option th:each="g : ${games}" th:value="${g.id}" th:text="${g.name}" th:selected="${gameId == g.id}"></option>
@@ -88,8 +99,8 @@
                     <div class="copy">
                         <div class="meta">
                             <a th:href="@{/games/{id}(id=${item.gameId})}" th:text="${item.gameName}"></a>
-                            <span th:text="${item.source == 'APP_STORE_KR' ? 'App Store · KR' : 'Steam'}"></span>
-                            <span th:text="${item.category().label()}"></span>
+                            <span th:text="${item.sourceLabel()}"></span>
+                            <span class="topic" th:each="topic : ${item.categories()}" th:text="${topic.label()}"></span>
                             <time th:datetime="${item.publishedAt}" th:text="${item.publishedInSeoul()}"></time>
                         </div>
                         <h2><a class="source" th:href="${item.sourceUrl}" target="_blank" rel="noopener noreferrer">
@@ -100,13 +111,13 @@
                 </li>
             </ul>
             <nav class="pager" aria-label="공지 페이지" th:if="${news.hasPrevious() or news.hasNext()}">
-                <a th:if="${news.hasPrevious()}" th:href="@{${path}(q=${q},gameId=${gameId},page=${news.number - 1})}">← 이전</a>
+                <a th:if="${news.hasPrevious()}" th:href="@{${path}(q=${q},gameId=${gameId},page=${news.number - 1},officialTopic=${officialTopic})}">← 이전</a>
                 <span th:text="|${news.number + 1} 페이지|"></span>
-                <a th:if="${news.hasNext()}" th:href="@{${path}(q=${q},gameId=${gameId},page=${news.number + 1})}">다음 →</a>
+                <a th:if="${news.hasNext()}" th:href="@{${path}(q=${q},gameId=${gameId},page=${news.number + 1},officialTopic=${officialTopic})}">다음 →</a>
             </nav>
         </th:block>
     </th:block>
 </main>
-<footer class="wrap">Steam Web API 및 한국 App Store에서 제공한 정보입니다. GamePulse는 Valve와 제휴하지 않은 개인 프로젝트입니다.</footer>
+<footer class="wrap">Steam Web API · 한국 App Store · 엔드필드 공식 공지 링크. GamePulse는 Valve와 제휴하지 않은 개인 프로젝트입니다.</footer>
 </body>
 </html>

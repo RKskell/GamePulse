@@ -6,9 +6,9 @@
 | --- | --- | --- | --- |
 | GET | `/api/games` | `q` | 200 · 이름순 게임 배열 |
 | GET | `/api/games/{id}` | — | 200 · 게임 한 건 |
-| GET | `/api/news` | `q`, `gameId`, `favoritesOnly`, `page`, `size` | 200 · 공지 배열 |
+| GET | `/api/news` | `q`, `gameId`, `favoritesOnly`, `officialTopic`, `page`, `size` | 200 · 공지 배열 |
 | GET | `/api/trailers` | `q`, `gameId`, `favoritesOnly` | 200 · 트레일러 배열 |
-| GET | `/api/games/{id}/news` | `q`, `page`, `size` | 200 · 해당 게임 공지 배열 |
+| GET | `/api/games/{id}/news` | `q`, `officialTopic`, `page`, `size` | 200 · 해당 게임 공지 배열 |
 | GET | `/api/favorites` | — | 200 · 관심 게임 배열 |
 | POST | `/api/favorites/{gameId}` | — | 204 · 관심 등록 |
 | DELETE | `/api/favorites/{gameId}` | — | 204 · 관심 해제 |
@@ -32,13 +32,19 @@
 ```json
 [{
   "id": 42, "gameId": 2, "gameName": "Dota 2", "steamAppId": 570,
-  "source": "STEAM", "category": "UPDATE", "externalId": "123456789",
+  "source": "STEAM", "category": "UPDATE", "categories": ["UPDATE"], "externalId": "123456789",
   "title": "Update", "sourceUrl": "https://example.org/update",
   "publishedAt": "2026-01-01T00:00:00Z", "collectedAt": "2026-01-01T00:10:00Z"
 }]
 ```
 
-게임의 `appStoreId`는 한국 스토어 조회에 쓰는 앱 번호이며 `officialNewsUrl`은 공식 공지 목록으로 연결된다. 공지 출처는 `STEAM` 또는 `APP_STORE_KR`이다. 분류는 `MAINTENANCE`, `EVENT`, `UPDATE`, `NEWS` 중 하나다. 스토어는 업데이트로 분류하며 Steam은 이 순서대로 제목의 키워드를 확인한다.
+게임의 `appStoreId`는 한국 스토어 조회에 쓰는 앱 번호이며 `officialNewsUrl`은 공식 공지 목록으로 연결된다. `STEAM`은 제목으로 분류하고 `APP_STORE_KR`은 업데이트로 표시한다.
+
+### 엔드필드 공식 공지
+
+`ENDFIELD_KR`은 RSS·Atom 입력에 포함된 한국어 공식 홈페이지 원문 링크다. `externalId`는 원문 경로의 문자열로 앞자리 0도 포함한다. `publishedAt`은 입력 피드의 시각으로, 검색 알림의 경우 홈페이지 게시 시각과 다를 수 있다. `categories`는 한 글의 전체 분류이며 기존 `category`는 배열의 첫 항목이다.
+
+`GET /api/news?officialTopic=CHARACTER`는 신규 캐릭터 소식만 반환한다. 필터는 공식 공지에만 적용하며 `MAINTENANCE`(점검), `CHARACTER`(신규 캐릭터), `EVENT`(이벤트), `UPDATE`(업데이트), `NEWS`(기타) 중 하나를 지정한다. `favoritesOnly=true`나 제목 검색과 조합할 수 있다. 두 주제에 걸친 공지는 두 검색에서 모두 찾을 수 있지만 한 응답에 한 번만 나타난다.
 
 ### 트레일러
 

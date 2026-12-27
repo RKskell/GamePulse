@@ -1,6 +1,9 @@
 package dev.gamepulse.controller;
 
+import dev.gamepulse.domain.NewsCategory;
 import dev.gamepulse.dto.GameView;
+import dev.gamepulse.external.EndfieldFeed;
+import dev.gamepulse.service.EndfieldNoticeService;
 import dev.gamepulse.service.FavoriteService;
 import dev.gamepulse.service.FeedService;
 import jakarta.validation.constraints.Max;
@@ -20,10 +23,12 @@ public class FeedController {
     private static final int PAGE_SIZE = 20;
     private final FeedService feed;
     private final FavoriteService favorites;
+    private final EndfieldNoticeService notices;
 
-    public FeedController(FeedService feed, FavoriteService favorites) {
+    public FeedController(FeedService feed, FavoriteService favorites, EndfieldNoticeService notices) {
         this.feed = feed;
         this.favorites = favorites;
+        this.notices = notices;
     }
 
     @GetMapping("/")
@@ -45,12 +50,17 @@ public class FeedController {
 
     @GetMapping("/games/{id}")
     public String detail(@PathVariable @Positive long id,
+                         @RequestParam(required = false) NewsCategory officialTopic,
                          @RequestParam(defaultValue = "") @Size(max = 100) String q,
                          @RequestParam(defaultValue = "0") @Min(0) @Max(1000000) int page, Model model) {
         var game = feed.game(id);
         model.addAttribute("game", game);
         model.addAttribute("favorite", favorites.contains(id));
-        model.addAttribute("news", feed.search(id, q, false, page, PAGE_SIZE));
+        boolean endfield = EndfieldFeed.HOME.equals(game.officialNewsUrl());
+        model.addAttribute("endfield", endfield);
+        if (endfield) model.addAttribute("noticeStatus", notices.status());
+        model.addAttribute("officialTopic", endfield ? officialTopic : null);
+        model.addAttribute("news", feed.search(id, q, false, page, PAGE_SIZE, endfield ? officialTopic : null));
         return render(model, "detail", game.name(), "/games/" + id, q);
     }
 

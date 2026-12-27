@@ -1,5 +1,13 @@
 package dev.gamepulse.dto;
 
-import java.time.Instant;
+import dev.gamepulse.domain.NewsCategory;
 
-public record Announcement(String externalId, String title, String url, Instant publishedAt) {}
+import java.time.Instant;
+import java.util.List;
+
+public record Announcement(String externalId, String title, String url, Instant publishedAt,
+                           List<NewsCategory> topics) {
+    public Announcement(String externalId, String title, String url, Instant publishedAt) {
+        this(externalId, title, url, publishedAt, List.of());
+    }
+}

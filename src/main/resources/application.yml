@@ -15,7 +15,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: 4
+        size: 5
   jpa:
     open-in-view: false
     hibernate:
@@ -24,6 +24,10 @@ spring:
       hibernate.jdbc.time_zone: UTC
 
 gamepulse:
+  endfield:
+    enabled: ${ENDFIELD_NOTICES_ENABLED:true}
+    interval: ${ENDFIELD_NOTICES_INTERVAL:1h}
+    feed-url: ${ENDFIELD_FEED_URL:}
   app-store:
     enabled: ${APP_STORE_ENABLED:true}
     interval: ${APP_STORE_INTERVAL:6h}
@@ -31,7 +35,7 @@ gamepulse:
     enabled: ${YOUTUBE_ENABLED:true}
     api-key: ${YOUTUBE_API_KEY:}
   discord:
-    categories: ${DISCORD_CATEGORIES:NEWS,UPDATE,MAINTENANCE,EVENT}
+    categories: ${DISCORD_CATEGORIES:NEWS,UPDATE,MAINTENANCE,EVENT,CHARACTER}
     enabled: ${DISCORD_ENABLED:false}
     webhook-url: ${DISCORD_WEBHOOK_URL:}
   steam:

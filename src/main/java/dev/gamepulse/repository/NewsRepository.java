@@ -16,15 +16,16 @@ public interface NewsRepository extends Repository<NewsItem, Long> {
 
     @Query("""
             select new dev.gamepulse.dto.NewsView(n.id, g.id, g.name, g.steamAppId, n.source, n.externalId,
-                    n.title, n.sourceUrl, n.publishedAt, n.collectedAt)
+                    n.title, n.sourceUrl, n.publishedAt, n.collectedAt, n.officialTopics)
             from NewsItem n join n.game g
             where (:gameId is null or g.id = :gameId)
+              and (:officialTopic is null or locate(:officialTopic, n.officialTopics) > 0)
               and (:q = '' or locate(lower(:q), lower(n.title)) > 0)
               and (:favoritesOnly = false or exists
                    (select f.gameId from FavoriteGame f where f.gameId = g.id))
             order by n.publishedAt desc, n.id desc
             """)
-    Slice<NewsView> search(Long gameId, String q, boolean favoritesOnly, Pageable pageable);
+    Slice<NewsView> search(Long gameId, String q, boolean favoritesOnly, String officialTopic, Pageable pageable);
 
     @Query("select n.externalId from NewsItem n where n.game.id = ?1 and n.source = ?2 and n.externalId in ?3")
     List<String> existingIds(long gameId, String source, List<String> ids);
@@ -36,12 +37,12 @@ public interface NewsRepository extends Repository<NewsItem, Long> {
     @Transactional
     @Modifying
     @Query(value = """
-            INSERT INTO news_items (game_id, source, external_id, title, source_url, published_at, collected_at)
-            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+            INSERT INTO news_items (game_id, source, external_id, title, source_url, published_at, collected_at, official_topics)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
             ON DUPLICATE KEY UPDATE id = id
             """, nativeQuery = true)
     void insertNews(long gameId, String source, String externalId, String title, String sourceUrl,
-                    Instant publishedAt, Instant collectedAt);
+                    Instant publishedAt, Instant collectedAt, String officialTopics);
 
     long count();
 }

@@ -1,6 +1,7 @@
 package dev.gamepulse.repository;
 
 import dev.gamepulse.dto.Delivery;
+import dev.gamepulse.domain.NewsCategory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -72,7 +73,7 @@ public class DeliveryRepository {
             log.warn("Marked {} interrupted Discord deliveries UNKNOWN", interrupted);
         }
         var candidates = jdbc.query("""
-                SELECT d.id, d.attempt_count, g.name, n.title, n.source_url
+                SELECT d.id, d.attempt_count, g.name, n.title, n.source_url, n.official_topics
                 FROM notification_deliveries d
                 JOIN news_items n ON n.id = d.news_item_id
                 JOIN games g ON g.id = n.game_id
@@ -84,7 +85,8 @@ public class DeliveryRepository {
                     WHERE r.destination_key = d.destination_key AND r.rate_limit_until > ?)
                 ORDER BY d.next_attempt_at, d.id LIMIT 1
                 """, (rs, row) -> new Delivery(rs.getLong("id"), rs.getInt("attempt_count") + 1,
-                rs.getString("name"), rs.getString("title"), rs.getString("source_url")),
+                rs.getString("name"), NewsCategory.notificationTitle(rs.getString("official_topics"),
+                rs.getString("title")), rs.getString("source_url")),
                 destination, utc(now), maxAttempts, utc(now));
         if (candidates.isEmpty()) {
             return Optional.empty();

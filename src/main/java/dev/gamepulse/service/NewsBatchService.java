@@ -3,10 +3,12 @@ package dev.gamepulse.service;
 import dev.gamepulse.dto.Announcement;
 import dev.gamepulse.domain.NewsCategory;
 import dev.gamepulse.external.DiscordWebhookClient;
+import dev.gamepulse.external.EndfieldFeed;
 import dev.gamepulse.repository.DeliveryRepository;
 import dev.gamepulse.repository.FavoriteRepository;
 import dev.gamepulse.repository.GameRepository;
 import dev.gamepulse.repository.NewsRepository;
+import dev.gamepulse.repository.OfficialFeedRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,12 +17,14 @@ import java.time.Clock;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class NewsBatchService {
     private static final String APP_STORE = "APP_STORE_KR";
     private final GameRepository games;
     private final NewsRepository news;
+    private final OfficialFeedRepository feeds;
     private final FavoriteRepository favorites;
     private final DeliveryRepository deliveries;
     private final DiscordWebhookClient discord;
@@ -28,10 +32,11 @@ public class NewsBatchService {
     private final Set<NewsCategory> categories;
 
     public NewsBatchService(GameRepository games, NewsRepository news, FavoriteRepository favorites,
-                            DeliveryRepository deliveries, DiscordWebhookClient discord, Clock clock,
+                            DeliveryRepository deliveries, DiscordWebhookClient discord, Clock clock, OfficialFeedRepository feeds,
                             @Value("${gamepulse.discord.categories}") Set<NewsCategory> categories) {
         this.games = games;
         this.news = news;
+        this.feeds = feeds;
         this.favorites = favorites;
         this.deliveries = deliveries;
         this.discord = discord;
@@ -59,6 +64,13 @@ public class NewsBatchService {
         return store(gameId, APP_STORE, List.of(release), previous != null);
     }
 
+    @Transactional
+    public int storeEndfield(String inputKind, List<Announcement> items) {
+        var game = games.lockByOfficialNewsUrl(EndfieldFeed.HOME).orElseThrow(GameNotFoundException::new);
+        boolean initialized = feeds.recordSuccess(game.getId(), inputKind, clock.instant());
+        return store(game.getId(), "ENDFIELD_KR", items, initialized);
+    }
+
     private int store(long gameId, String source, List<Announcement> items, boolean initialized) {
         if (items.isEmpty()) {
             return 0;
@@ -71,8 +83,10 @@ public class NewsBatchService {
             if (!seen.add(item.externalId())) {
                 continue;
             }
-            news.insertNews(gameId, source, item.externalId(), item.title(), item.url(), item.publishedAt(), clock.instant());
-            destination.filter(key -> categories.contains(NewsCategory.classify(source, item.title())))
+            var topics = item.topics().isEmpty() ? List.of(NewsCategory.classify(source, item.title())) : item.topics();
+            String codes = item.topics().isEmpty() ? null : topics.stream().map(Enum::name).collect(Collectors.joining(","));
+            news.insertNews(gameId, source, item.externalId(), item.title(), item.url(), item.publishedAt(), clock.instant(), codes);
+            destination.filter(key -> topics.stream().anyMatch(categories::contains))
                     .ifPresent(key -> deliveries.enqueue(gameId, source, item.externalId(), key, clock.instant()));
             added++;
         }

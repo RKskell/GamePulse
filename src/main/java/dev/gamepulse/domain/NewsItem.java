@@ -18,6 +18,7 @@ public class NewsItem {
     private String externalId;
     private String title;
     private String sourceUrl;
+    private String officialTopics;
     private Instant publishedAt;
     private Instant collectedAt;
 

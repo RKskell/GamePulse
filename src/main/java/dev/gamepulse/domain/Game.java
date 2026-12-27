@@ -20,6 +20,10 @@ public class Game {
 
     protected Game() {}
 
+    public Long getId() {
+        return id;
+    }
+
     public boolean isSteamInitialized() {
         return steamInitialized;
     }
