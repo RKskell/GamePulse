@@ -7,7 +7,8 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 public record CollectionView(long gameId, String gameName, CollectionSource source, State state,
-                             Instant lastAttemptAt, Instant lastSuccessAt, int consecutiveFailures, Integer addedCount) {
+                             Instant lastAttemptAt, Instant lastSuccessAt, int consecutiveFailures, Integer addedCount,
+                             boolean recoveryPending) {
     private static final DateTimeFormatter KST = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm")
             .withZone(ZoneId.of("Asia/Seoul"));
 

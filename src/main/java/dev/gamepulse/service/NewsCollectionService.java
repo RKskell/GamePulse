@@ -3,7 +3,6 @@ package dev.gamepulse.service;
 import dev.gamepulse.domain.CollectionSource;
 import dev.gamepulse.dto.GameView;
 import dev.gamepulse.external.AppStoreClient;
-import dev.gamepulse.external.SteamNewsClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -15,12 +14,12 @@ import java.util.function.ToIntBiFunction;
 public class NewsCollectionService {
     private static final Logger log = LoggerFactory.getLogger(NewsCollectionService.class);
     private final FeedService feed;
-    private final SteamNewsClient steam;
+    private final SteamCollectionService steam;
     private final AppStoreClient appStore;
     private final NewsBatchService batches;
     private final CollectionMonitor monitor;
 
-    public NewsCollectionService(FeedService feed, SteamNewsClient steam, AppStoreClient appStore,
+    public NewsCollectionService(FeedService feed, SteamCollectionService steam, AppStoreClient appStore,
                                  NewsBatchService batches, CollectionMonitor monitor) {
         this.feed = feed;
         this.steam = steam;
@@ -30,12 +29,7 @@ public class NewsCollectionService {
     }
 
     public void collect() {
-        collect(CollectionSource.STEAM, GameView::steamAppId, (id, appId) -> {
-            var items = steam.fetch(appId);
-            int added = batches.storeSteam(id, items);
-            log.info("Processed {} announcements for appId={}, added={}", items.size(), appId, added);
-            return added;
-        });
+        collect(CollectionSource.STEAM, GameView::steamAppId, steam::collect);
     }
 
     public void collectAppStore() {

@@ -22,6 +22,28 @@ class SteamWebApiClientTest {
             + "?appid=730&count=20&maxlength=1&feeds=steam_community_announcements&format=json";
 
     @Test
+    void requestsEarlierAnnouncementsUsingAnExclusiveEpochSecond() {
+        server.expect(requestTo(URL.replace("count=20", "count=50") + "&enddate=1700000001"))
+                .andRespond(withSuccess("""
+                        {"appnews":{"appid":730,"newsitems":[{"gid":"23","title":"Patch",
+                         "url":"https://example.org/news","date":1700000000}]}}
+                        """, MediaType.APPLICATION_JSON));
+        assertThat(client.fetchBefore(730, 1700000001)).extracting(Announcement::externalId).containsExactly("23");
+        server.verify();
+    }
+
+    @Test
+    void fullPageWithInvalidRowsCannotMasqueradeAsTheLastPage() {
+        String valid = """
+                {"gid":"23","title":"Patch","url":"https://example.org/news","date":1700000000},
+                """;
+        server.expect(requestTo(URL)).andRespond(withSuccess("""
+                {"appnews":{"appid":730,"newsitems":[%s{}]}}
+                """.formatted(valid.repeat(19)), MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client.fetch(730)).isInstanceOf(RestClientException.class);
+    }
+
+    @Test
     void readsMetadataAndSkipsInvalidItems() {
         server.expect(requestTo(URL)).andRespond(withSuccess("""
                 {"appnews":{"appid":730,"count":4,"newsitems":[

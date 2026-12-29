@@ -53,6 +53,8 @@ erDiagram
         bigint app_store_id UK "한국 스토어 앱 번호"
         varchar official_news_url "공식 홈페이지 공지 링크"
         boolean steam_initialized
+        bigint steam_recovery_since "복구할 최초 게시 초"
+        bigint steam_recovery_before "다음 Steam enddate"
         datetime created_at
         datetime updated_at
     }
@@ -68,6 +70,8 @@ erDiagram
         datetime collected_at
     }
 ```
+
+- V9의 두 복구 열은 Unix 초 단위로 저장한다. `steam_recovery_since`는 포함하는 하한, `steam_recovery_before`는 제외하는 상한이다. 복구할 구간이 없으면 두 열 모두 NULL이다. 공지·발송 예약과 같은 트랜잭션에서 바뀐다.
 
 - V8의 `collection_status`는 게임과 입력별로 최근 완료 결과 한 행을 유지한다. `added_count`는 실패하면 NULL이고 성공하면 0 이상이다. 엔드필드의 로컬 입력과 원격 검색을 분리해 한쪽 장애를 확인할 수 있다. 알림을 시작하는 첫 성공 기준은 계속 V7의 `official_feed_state`가 관리한다.
 

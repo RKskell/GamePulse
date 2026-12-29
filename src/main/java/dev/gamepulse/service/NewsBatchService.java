@@ -2,6 +2,7 @@ package dev.gamepulse.service;
 
 import dev.gamepulse.dto.Announcement;
 import dev.gamepulse.domain.NewsCategory;
+import dev.gamepulse.domain.SteamRecovery;
 import dev.gamepulse.external.DiscordWebhookClient;
 import dev.gamepulse.external.EndfieldFeed;
 import dev.gamepulse.repository.DeliveryRepository;
@@ -46,10 +47,15 @@ public class NewsBatchService {
 
     @Transactional
     public int storeSteam(long gameId, List<Announcement> items) {
+        return storeSteam(gameId, items, null);
+    }
+
+    @Transactional
+    public int storeSteam(long gameId, List<Announcement> items, SteamRecovery remaining) {
         // Serialize batches for this game. HTTP has already completed before taking the lock.
         var game = games.lockById(gameId).orElseThrow(GameNotFoundException::new);
         boolean initialized = game.isSteamInitialized();
-        game.markSteamInitialized();
+        game.recordSteamBatch(remaining);
         return store(gameId, "STEAM", items, initialized);
     }
 

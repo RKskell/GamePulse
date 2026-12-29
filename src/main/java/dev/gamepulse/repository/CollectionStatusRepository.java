@@ -13,7 +13,7 @@ import java.util.Map;
 @Repository
 public class CollectionStatusRepository {
     public record Key(long gameId, CollectionSource source) {}
-    public record Result(Instant attempt, Instant success, int failures, Integer added) {}
+    public record Result(Instant attempt, Instant success, int failures, Integer added, boolean recoveryPending) {}
 
     private final JdbcTemplate jdbc;
 
@@ -46,14 +46,16 @@ public class CollectionStatusRepository {
     public Map<Key, Result> findAll() {
         var results = new HashMap<Key, Result>();
         jdbc.query("""
-                SELECT game_id, source, last_attempt_at, last_success_at, consecutive_failures, added_count
-                FROM collection_status
+                SELECT s.game_id, s.source, s.last_attempt_at, s.last_success_at, s.consecutive_failures, s.added_count,
+                       (s.source = 'STEAM' AND g.steam_recovery_before IS NOT NULL) AS recovery_pending
+                FROM collection_status s JOIN games g ON g.id = s.game_id
                 """, rs -> {
             var key = new Key(rs.getLong("game_id"), CollectionSource.valueOf(rs.getString("source")));
             var success = rs.getObject("last_success_at", LocalDateTime.class);
             results.put(key, new Result(rs.getObject("last_attempt_at", LocalDateTime.class).toInstant(ZoneOffset.UTC),
                     success == null ? null : success.toInstant(ZoneOffset.UTC),
-                    rs.getInt("consecutive_failures"), rs.getObject("added_count", Integer.class)));
+                    rs.getInt("consecutive_failures"), rs.getObject("added_count", Integer.class),
+                    rs.getBoolean("recovery_pending")));
         });
         return results;
     }

@@ -15,6 +15,8 @@ public class Game {
     private Long appStoreId;
     private String officialNewsUrl;
     private boolean steamInitialized;
+    private Long steamRecoverySince;
+    private Long steamRecoveryBefore;
     private Instant createdAt;
     private Instant updatedAt;
 
@@ -28,7 +30,13 @@ public class Game {
         return steamInitialized;
     }
 
-    public void markSteamInitialized() {
+    public SteamRecovery steamRecovery() {
+        return steamRecoveryBefore == null ? null : new SteamRecovery(steamRecoverySince, steamRecoveryBefore);
+    }
+
+    public void recordSteamBatch(SteamRecovery remaining) {
         steamInitialized = true;
+        steamRecoverySince = remaining == null ? null : remaining.since();
+        steamRecoveryBefore = remaining == null ? null : remaining.before();
     }
 }

@@ -92,6 +92,7 @@ YouTube Data API로 조회한 영상은 게시 시각 내림차순, 직접 선�
 - `state`는 꺼짐 `DISABLED`, 입력 미설정 `UNCONFIGURED`, 첫 완료 대기 `WAITING`, 최근 실패 `FAILED`, 마지막 성공 후 주기의 두 배 초과 `STALE`, 성공 `SUCCESS` 순으로 판정한다.
 - `lastAttemptAt`은 마지막으로 끝난 작업의 시작 시각, `lastSuccessAt`은 마지막 성공 시각이다. 둘 다 UTC이며 기록이 없으면 `null`이다. `consecutiveFailures`는 연속 실패 횟수다.
 - `addedCount`는 마지막 작업에서 새로 저장한 공지 수다. 중복만 있으면 0이고 작업 실패나 기록 부재 시 `null`이다. 설정을 끄더라도 이전 결과는 보존한다.
+- `recoveryPending`은 Steam에서 확인할 이전 구간이 DB에 남아 있는지 나타낸다. 마지막 시도가 `SUCCESS`여도 값이 `true`라면 추가 복구가 필요하다. 다른 출처에서는 `false`다.
 
 ## 오류
 

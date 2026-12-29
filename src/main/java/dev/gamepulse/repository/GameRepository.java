@@ -17,6 +17,8 @@ public interface GameRepository extends Repository<Game, Long> {
 
     Optional<GameView> findGameById(long id);
 
+    Optional<Game> findById(long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select g from Game g where g.officialNewsUrl = ?1")
     Optional<Game> lockByOfficialNewsUrl(String officialNewsUrl);

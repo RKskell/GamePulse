@@ -11,6 +11,7 @@ td:nth-last-child(-n+2), thead th:nth-last-child(-n+2) { text-align: right; }
 [data-state=SUCCESS] { color: var(--accent); background: #16322f; }
 [data-state=FAILED] { color: #ffaba9; background: #43252b; }
 [data-state=STALE] { color: #ffce85; background: #412f1f; }
+.recovery { display: block; margin-top: 4px; color: #ffce85; }
 footer p + p { margin-top: 6px; }
 @media (max-width: 850px) {
     table, tbody { display: block; }

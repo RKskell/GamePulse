@@ -77,8 +77,8 @@ public class CollectionStatusService {
         else if (result.success().plus(schedule.interval().multipliedBy(2)).isBefore(clock.instant())) state = State.STALE;
         else state = State.SUCCESS;
 
-        if (result == null) result = new Result(null, null, 0, null);
+        if (result == null) result = new Result(null, null, 0, null, false);
         return new CollectionView(game.id(), game.name(), source, state, result.attempt(), result.success(),
-                result.failures(), result.added());
+                result.failures(), result.added(), result.recoveryPending());
     }
 }

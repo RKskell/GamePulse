@@ -25,9 +25,24 @@ public class SteamWebApiClient implements SteamNewsClient {
 
     @Override
     public List<Announcement> fetch(long appId) {
+        return request(appId, HEAD_SIZE, null);
+    }
+
+    @Override
+    public List<Announcement> fetchBefore(long appId, long endDate) {
+        if (endDate <= 0 || endDate > 0xffff_ffffL) throw new IllegalArgumentException("Invalid Steam enddate");
+        return request(appId, PAGE_SIZE, endDate);
+    }
+
+    private List<Announcement> request(long appId, int count, Long endDate) {
         Response response = http.get()
-                .uri("/ISteamNews/GetNewsForApp/v2/?appid={id}&count=20&maxlength=1&feeds={feed}&format=json",
-                        appId, FEED)
+                .uri(builder -> {
+                    builder.path("/ISteamNews/GetNewsForApp/v2/").queryParam("appid", appId)
+                            .queryParam("count", count).queryParam("maxlength", 1)
+                            .queryParam("feeds", FEED).queryParam("format", "json");
+                    if (endDate != null) builder.queryParam("enddate", endDate);
+                    return builder.build();
+                })
                 .retrieve().body(Response.class);
         if (response == null || response.appnews() == null || response.appnews().appid() != appId
                 || response.appnews().newsitems() == null) {
@@ -45,6 +60,10 @@ public class SteamWebApiClient implements SteamNewsClient {
         }
         if (result.isEmpty() && !response.appnews().newsitems().isEmpty()) {
             throw new RestClientException("No valid Steam announcements in non-empty response");
+        }
+        // A truncated full page must not look like the end of history after validation.
+        if (response.appnews().newsitems().size() >= count && result.size() < count) {
+            throw new RestClientException("Incomplete Steam page");
         }
         return result;
     }

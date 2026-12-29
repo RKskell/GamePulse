@@ -36,7 +36,17 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 test {
-    useJUnitPlatform()
+    useJUnitPlatform { excludeTags 'steam-live' }
+}
+
+tasks.register('steamRecoveryCheck', Test) {
+    group = 'verification'
+    description = 'Compare Steam recovery with live CS2 metadata in an isolated H2 database.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform { includeTags 'steam-live' }
+    outputs.upToDateWhen { false }
+    testLogging { showStandardStreams = true }
 }
 
 tasks.register('endfieldCheck', Test) {
