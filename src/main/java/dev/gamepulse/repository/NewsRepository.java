@@ -14,6 +14,19 @@ import java.util.List;
 
 public interface NewsRepository extends Repository<NewsItem, Long> {
 
+    interface ObservedRelease {
+        String getExternalId();
+        Instant getPublishedAt();
+        Instant getCollectedAt();
+    }
+
+    // Use the same Instant mapping as the news feed for both H2 and MySQL.
+    @Query("""
+            select n.externalId as externalId, n.publishedAt as publishedAt, n.collectedAt as collectedAt
+            from NewsItem n where n.game.id = ?1 and n.source = 'APP_STORE_KR'
+            """)
+    List<ObservedRelease> appStoreReleases(long gameId);
+
     @Query("""
             select new dev.gamepulse.dto.NewsView(n.id, g.id, g.name, g.steamAppId, n.source, n.externalId,
                     n.title, n.sourceUrl, n.publishedAt, n.collectedAt, n.officialTopics,

@@ -30,7 +30,7 @@ gamepulse:
     feed-url: ${ENDFIELD_FEED_URL:}
   app-store:
     enabled: ${APP_STORE_ENABLED:true}
-    interval: ${APP_STORE_INTERVAL:6h}
+    interval: ${APP_STORE_INTERVAL:1h}
   youtube:
     enabled: ${YOUTUBE_ENABLED:true}
     api-key: ${YOUTUBE_API_KEY:}

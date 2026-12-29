@@ -5,6 +5,12 @@
 ```mermaid
 erDiagram
     games ||--o{ news_items : "공지"
+    games ||--o{ app_store_history : "한국 스토어에서 확인한 날짜"
+    app_store_history {
+        bigint app_store_id PK,FK
+        varchar version_number PK
+        date store_date "스토어 표시일"
+    }
     games ||--o{ collection_status : "게임과 입력별 최근 수집 결과"
     collection_status {
         bigint game_id PK,FK
@@ -79,6 +85,8 @@ erDiagram
         boolean alerts_managed "엔드필드 검색 피드 우선"
     }
 ```
+
+- V12의 `app_store_history`에는 [엔드필드](https://apps.apple.com/kr/app/id6752642477), [원신](https://apps.apple.com/kr/app/id1517783697), [붕괴: 스타레일](https://apps.apple.com/kr/app/id1599719154), [명조](https://apps.apple.com/kr/app/id6475033368)의 한국 스토어에서 직접 확인한 버전 번호와 표시일 일부를 담았다. 앱 번호와 버전 번호가 복합 기본 키다. 날짜에는 시각이나 시간대를 덧붙이지 않는다. 추후 보완은 새 마이그레이션으로 추가한다.
 
 - V11의 `game_notification_preferences`는 게임마다 최대 한 행이다. 행이 없으면 기본 분류를 따르고, 빈 문자열이면 새 알림을 끈다. 그 외에는 검증된 분류 코드를 쉼표로 구분해 저장한다. 관심 등록과 독립적이므로 관심 해제 후에도 설정은 유지된다.
 

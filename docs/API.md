@@ -9,6 +9,7 @@
 | GET | `/api/news` | `q`, `gameId`, `favoritesOnly`, `officialTopic`, `page`, `size` | 200 · 공지 배열 |
 | GET | `/api/trailers` | `q`, `gameId`, `favoritesOnly` | 200 · 트레일러 배열 |
 | GET | `/api/games/{id}/news` | `q`, `officialTopic`, `page`, `size` | 200 · 해당 게임 공지 배열 |
+| GET | `/api/games/{id}/ios-versions` | — | 200 · 한국 iOS 자동 수집 기록과 수동 확인 자료 |
 | GET | `/api/favorites` | — | 200 · 관심 게임 배열 |
 | POST | `/api/favorites/{gameId}` | — | 204 · 관심 등록 |
 | DELETE | `/api/favorites/{gameId}` | — | 204 · 관심 해제 |
@@ -50,6 +51,14 @@
 - `revisionCount`는 변경을 감지한 횟수다. 한 번에 여러 필드가 바뀌어도 1만 증가한다. 초기값은 0이다.
 - `revisedAt`은 GamePulse가 마지막 변경을 확인한 UTC 시각이다. 변경을 확인한 적이 없으면 `null`이다. 공급자가 글을 편집한 실제 시각과 다를 수 있다.
 - `previousTitle`은 마지막 변경에서 제목이 달라진 경우에만 직전 제목을 담는다. 그 밖에는 `null`이다. 수정은 `/api/collections`의 `addedCount`에 포함하지 않는다.
+
+### iOS 버전 기록
+
+`GET /api/games/{id}/ios-versions`는 DB에 있는 기록을 최신 날짜순으로 반환한다. 요청 시 Apple에 접속하지 않는다. `gameId`는 내부 게임 번호이고 `storeUrl`은 한국 App Store 원문 링크다. App Store에 연결되지 않은 게임의 경우 링크는 `null`이며 `versions`는 빈 배열이다. 존재하지 않는 게임은 404다.
+
+- `observedCount`는 자동 수집한 버전 수다. `origin=LOOKUP`이면 `publishedAt`과 `collectedAt`은 공지 API와 같은 UTC 시각이고 `storeDate`는 `null`이다.
+- `referenceOnlyCount`는 자동 수집 기록과 겹치지 않는 수동 확인 버전 수다. `origin=STORE_HISTORY`이면 스토어 표시일 `storeDate`만 있고 두 시각은 `null`이다. 이 수에는 앱 모니터링 시작 전 버전도 포함될 수 있다.
+- `versions`의 `version`은 문자열이다. 같은 앱의 동일 버전이 양쪽에 있으면 자동 수집 기록만 표시한다. 공식 전체 이력이나 누락 건수를 보장하지 않는다.
 
 ### 엔드필드 공식 공지
 
@@ -95,6 +104,8 @@ YouTube Data API로 조회한 영상은 게시 시각 내림차순, 직접 선�
 모든 대상의 이력을 합산한다. 이전 대상의 예약과 과거의 실패도 포함한다. 429로 대기하는 동안에도 지연 시간이 늘어날 수 있다.
 
 ### 공지 수집 상태
+
+`latestOnly`가 `true`인 App Store 입력은 매번 최신 버전 한 건만 확인한다. 수집 성공은 중간 버전을 모두 확보했다는 의미가 아니다.
 
 `GET /api/collections`는 수집을 실행하지 않고 현재 설정과 최근 완료 결과를 배열로 반환한다. 화면은 [수집 상태](http://127.0.0.1:8080/collections)에서 확인한다.
 

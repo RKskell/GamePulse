@@ -1,5 +1,6 @@
 package dev.gamepulse.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.gamepulse.domain.CollectionSource;
 
 import java.time.Instant;
@@ -24,6 +25,11 @@ public record CollectionView(long gameId, String gameName, CollectionSource sour
         public String label() {
             return label;
         }
+    }
+
+    @JsonProperty
+    public boolean latestOnly() {
+        return source == CollectionSource.APP_STORE_KR;
     }
 
     public String seoul(Instant time) {

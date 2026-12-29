@@ -32,6 +32,27 @@
         <a th:href="@{/settings/notifications(gameId=${game.id})}">알림 설정</a>
         <a th:if="${game.officialNewsUrl != null}" th:href="${game.officialNewsUrl}" target="_blank" rel="noopener noreferrer">공식 공지 · 이벤트 ↗</a>
     </div>
+    <section class="ios-history" th:if="${iosHistory != null}" aria-label="한국 App Store 버전 기록">
+        <details>
+            <summary>
+                <strong>iOS 버전 기록</strong>
+                <span th:text="|자동 수집 ${iosHistory.observedCount}건 · 수동 확인 ${iosHistory.referenceOnlyCount}건|"></span>
+            </summary>
+            <p id="ios-versions">자동 수집은 출시 시각을 한국 시간으로 표시합니다. 수동 확인은 스토어에서 확인한 일부 버전의 날짜입니다. 이 기록은 자동 갱신되거나 알림으로 발송되지 않습니다.</p>
+            <ol th:unless="${iosHistory.versions.isEmpty()}">
+                <li th:each="release : ${iosHistory.versions}">
+                    <strong th:text="${release.version}"></strong>
+                    <span th:classappend="${release.publishedAt != null ? 'observed' : ''}"
+                          th:text="${release.publishedAt != null ? '자동 수집' : '수동 확인'}"></span>
+                    <time th:datetime="${release.publishedAt ?: release.storeDate}" th:text="${release.dateLabel()}"></time>
+                </li>
+            </ol>
+            <p th:if="${iosHistory.versions.isEmpty()}">아직 확인된 버전이 없습니다.</p>
+        </details>
+        <p>자동 조회는 최신 버전 1건만 가져옵니다. 조회 사이에 출시된 버전은 빠질 수 있습니다.
+            <a class="more" th:href="${iosHistory.storeUrl}" target="_blank" rel="noopener noreferrer">App Store 기록 확인 ↗</a>
+        </p>
+    </section>
     <section class="official-topics" th:if="${endfield == true}" aria-label="공식 공지 분류">
         <p th:text="${noticeStatus}"></p>
         <nav aria-label="소식 필터">

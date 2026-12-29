@@ -66,6 +66,12 @@ stateDiagram-v2
 - 수정으로 발송 자격을 다시 판정하지 않는다. 기존 대기 건은 발송기가 선점할 때의 제목과 링크를 사용한다. 이미 선점한 건이나 전송을 마친 메시지는 소급 변경하지 않는다.
 - 수집 범위 안에 다시 등장한 공지만 비교한다. 본문만 바뀐 경우나 공급자가 삭제한 글은 감지할 수 없다.
 
+## 한국 iOS 버전 기록
+
+공개 [Apple Lookup](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/LookupExamples.html)에는 앱 버전 이력을 페이지 단위로 읽는 방법이 문서화돼 있지 않다. [App Store Connect 버전 목록](https://developer.apple.com/documentation/appstoreconnectapi/get-v1-apps-_id_-appstoreversions)은 [계정의 API 권한](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/)이 필요하다. 이 프로젝트는 타사 앱에 해당 권한을 가정하지 않는다.
+
+[AppStoreHistoryService](../src/main/java/dev/gamepulse/service/AppStoreHistoryService.java)는 기존 공지의 앱 번호와 버전을 확인한 뒤 [수동 확인 자료](ERD.md)를 대조한다. 자동 수집 자료가 우선이고, 확인되지 않은 버전 번호를 생성하지 않는다. 두 버전 사이의 숫자가 건너뛰어도 실제 출시 여부를 추정하지 않는다. 수동 자료는 공지 저장과 알림 예약 경로에 들어가지 않는다.
+
 ## Steam 공지 복구
 
 [SteamCollectionService](../src/main/java/dev/gamepulse/service/SteamCollectionService.java)는 게임별 최신 20건을 먼저 읽는다. 첫 정상 수집은 이 범위만 저장하고 알림을 예약하지 않는다. 이후 20건이 모두 이전 최신 게시 시각 이상이면 그 시각까지 [Steam API](https://partner.steamgames.com/doc/webapi/ISteamNews)를 추가 조회한다. 이전에 빈 목록으로 초기화한 게임은 저장된 글이 없으므로 조회 가능한 첫 글까지 확인한다.
@@ -85,7 +91,7 @@ stateDiagram-v2
 
 - `GET /api/health`는 알림 테이블을 읽어 DB 응답과 적체를 확인한다. 외부 서비스에 요청하지 않는다. 발송 지연이 커지면 대상 변경, 429 응답과 발송기 로그를 함께 확인한다.
 - 한 초에 공지가 50건 이상 몰리거나 공급자가 글을 삭제·지연 공개하면 빠지는 글이 있을 수 있다. 이전에 이미 놓친 모든 과거 구간을 역추적하지 않는다.
-- [Apple Lookup](https://developer.apple.com/library/archive/documentation/AudioVideo/Conceptual/iTuneSearchAPI/LookupExamples.html)으로 한국 스토어의 최신 iOS 버전을 기본 6시간마다 확인한다. 게임 상세에서 웹 공지와 이벤트는 공식 사이트로 연결한다. 조회 사이에 여러 버전이 출시되면 중간 버전은 누락될 수 있다.
+- Apple Lookup으로 한국 스토어의 최신 iOS 버전을 기본 1시간마다 확인한다. 게임 상세에서 웹 공지와 이벤트는 공식 사이트로 연결한다. 조회 사이에 여러 버전이 출시되면 중간 버전은 누락될 수 있다.
 - 트레일러는 등록된 9개 게임의 공식 영상으로 시작한다. 키가 있으면 6시간마다 한국 스토어 게임별 첫 공식 영상의 [채널 ID](https://developers.google.com/youtube/v3/docs/videos/list)를 확인하고 [동영상 검색](https://developers.google.com/youtube/v3/docs/search/list)으로 한국에서 임베드 가능한 후보를 최대 12편씩 가져온다. 제목 키워드 검색이라 관련 영상이 섞이거나 누락될 수 있다. 실패한 채널의 이전 결과는 조회 후 24시간까지만 표시한다. 영상은 공지 발송 대기열에 넣지 않는다.
 - 검색 요청은 DB와 메모리만 읽는다. 브라우저가 YouTube 썸네일을 요청하고, 사용자가 재생을 선택하면 [개인정보 보호 강화 모드](https://support.google.com/youtube/answer/171780)의 플레이어를 연다. 동영상 파일은 저장하지 않는다.
 - 기본 바인딩은 `127.0.0.1`이다. 같은 PC에서는 관심 목록이 공유된다. 공개 배포 전 사용자 인증, 리소스별 접근 권한, 사용자별 관심 목록과 알림 대상 분리, 비밀 관리, 로그 및 상태 API 접근 통제가 필요하다.

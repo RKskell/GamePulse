@@ -5,6 +5,7 @@ import dev.gamepulse.domain.NewsCategory;
 import dev.gamepulse.dto.GameView;
 import dev.gamepulse.dto.NewsView;
 import dev.gamepulse.service.FavoriteService;
+import dev.gamepulse.service.AppStoreHistoryService;
 import dev.gamepulse.service.FeedService;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -20,10 +21,12 @@ import java.util.List;
 public class FeedApiController {
     private final FeedService feed;
     private final FavoriteService favorites;
+    private final AppStoreHistoryService versions;
 
-    public FeedApiController(FeedService feed, FavoriteService favorites) {
+    public FeedApiController(FeedService feed, FavoriteService favorites, AppStoreHistoryService versions) {
         this.feed = feed;
         this.favorites = favorites;
+        this.versions = versions;
     }
 
     @GetMapping("/games")
@@ -34,6 +37,11 @@ public class FeedApiController {
     @GetMapping("/games/{id}")
     public GameView game(@PathVariable @Positive long id) {
         return feed.game(id);
+    }
+
+    @GetMapping("/games/{id}/ios-versions")
+    public AppStoreHistoryService.History versions(@PathVariable @Positive long id) {
+        return versions.history(feed.game(id));
     }
 
     @GetMapping("/news")

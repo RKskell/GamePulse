@@ -3,6 +3,7 @@ package dev.gamepulse.controller;
 import dev.gamepulse.domain.NewsCategory;
 import dev.gamepulse.dto.GameView;
 import dev.gamepulse.external.EndfieldFeed;
+import dev.gamepulse.service.AppStoreHistoryService;
 import dev.gamepulse.service.EndfieldNoticeService;
 import dev.gamepulse.service.FavoriteService;
 import dev.gamepulse.service.FeedService;
@@ -24,11 +25,14 @@ public class FeedController {
     private final FeedService feed;
     private final FavoriteService favorites;
     private final EndfieldNoticeService notices;
+    private final AppStoreHistoryService versions;
 
-    public FeedController(FeedService feed, FavoriteService favorites, EndfieldNoticeService notices) {
+    public FeedController(FeedService feed, FavoriteService favorites, EndfieldNoticeService notices,
+                          AppStoreHistoryService versions) {
         this.feed = feed;
         this.favorites = favorites;
         this.notices = notices;
+        this.versions = versions;
     }
 
     @GetMapping("/")
@@ -55,6 +59,7 @@ public class FeedController {
                          @RequestParam(defaultValue = "0") @Min(0) @Max(1000000) int page, Model model) {
         var game = feed.game(id);
         model.addAttribute("game", game);
+        if (game.appStoreId() != null) model.addAttribute("iosHistory", versions.history(game));
         model.addAttribute("favorite", favorites.contains(id));
         boolean endfield = EndfieldFeed.HOME.equals(game.officialNewsUrl());
         model.addAttribute("endfield", endfield);

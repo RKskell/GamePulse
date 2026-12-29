@@ -34,6 +34,7 @@
             <th scope="row">
                 <a th:href="@{/games/{id}(id=${row.gameId})}" th:text="${row.gameName}"></a>
                 <small th:text="${row.source.label()}"></small>
+                <small th:if="${row.latestOnly()}"><a class="more" th:href="@{/games/{id}#ios-versions(id=${row.gameId})}">최신 1건 조회 · 버전 기록 →</a></small>
             </th>
             <td>
                 <span class="state" th:attr="data-state=${row.state}" th:text="${row.state.label()}"></span>
@@ -47,6 +48,7 @@
         </tbody>
     </table>
     <footer>
+        <p>App Store는 최신 버전만 조회하므로 성공한 경우에도 중간 버전이 빠질 수 있습니다.</p>
         <p th:if="${!rows.?[recoveryPending].isEmpty()}">복구 중인 게임은 다음 수집에서 이전 공지를 다시 확인합니다. 같은 초에 공지가 몰리면 일부가 누락될 수 있습니다.</p>
         <p>신규 저장 0건은 수집에 성공했지만 새로 저장할 공지가 없었다는 뜻입니다.</p>
         <p>마지막 성공 후 수집 주기의 두 배가 지나면 지연으로 표시합니다. 실패한 경우에는 실패 표시가 우선합니다.</p>

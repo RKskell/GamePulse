@@ -58,6 +58,20 @@ li:first-child { border-top: 1px solid var(--line); }
 .meta a:hover { text-decoration: underline; }
 .meta span { font-size: 11px; letter-spacing: .05em; }
 .meta .topic { color: #c5d3e2; padding: 2px 7px; background: #222e3d; border-radius: 5px; }
+.ios-history { padding: 15px 18px; margin-bottom: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.ios-history summary { cursor: pointer; font-size: 15px; }
+#ios-versions { scroll-margin-top: 110px; }
+.ios-history summary span { margin-left: 10px; color: var(--accent); font-size: 13px; }
+.ios-history p { color: var(--muted); margin-top: 8px; font-size: 13px; line-height: 1.6; }
+.ios-history ol { list-style: none; padding: 0; max-height: 330px; overflow: auto; margin: 12px 0; }
+.ios-history li { display: grid; grid-template-columns: minmax(0,1fr) 1fr auto; gap: 8px; padding: 9px 4px; font-size: 14px; }
+.ios-history li span, .ios-history time { color: var(--muted); font-size: 13px; }
+.ios-history li .observed { color: var(--accent); }
+@media (max-width: 480px) {
+    .ios-history summary span { display: block; margin: 4px 0 0 17px; }
+    .ios-history li { grid-template-columns: minmax(0,1fr) auto; gap: 3px; }
+    .ios-history time { grid-column: 1 / -1; }
+}
 .official-topics { margin-bottom: 18px; }
 .official-topics p { color: var(--muted); font-size: 13px; margin-bottom: 14px; }
 .official-topics nav { flex-wrap: wrap; gap: 8px; font-size: 14px; }
