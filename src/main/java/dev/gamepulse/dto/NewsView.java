@@ -12,7 +12,7 @@ import java.util.List;
 
 public record NewsView(long id, long gameId, String gameName, Long steamAppId, String source, String externalId,
                        String title, String sourceUrl, Instant publishedAt, Instant collectedAt,
-                       @JsonIgnore String officialTopics) {
+                       @JsonIgnore String officialTopics, Instant revisedAt, int revisionCount, String previousTitle) {
     private static final DateTimeFormatter SEOUL_TIME = DateTimeFormatter
             .ofPattern("yyyy.MM.dd HH:mm", Locale.KOREA).withZone(ZoneId.of("Asia/Seoul"));
 
@@ -37,5 +37,9 @@ public record NewsView(long id, long gameId, String gameName, Long steamAppId, S
 
     public String publishedInSeoul() {
         return SEOUL_TIME.format(publishedAt);
+    }
+
+    public String revisedInSeoul() {
+        return revisedAt == null ? null : SEOUL_TIME.format(revisedAt);
     }
 }

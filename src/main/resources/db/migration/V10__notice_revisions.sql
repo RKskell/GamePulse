@@ -1,0 +1,4 @@
+ALTER TABLE news_items ADD COLUMN revised_at DATETIME(6);
+ALTER TABLE news_items ADD COLUMN revision_count INT NOT NULL DEFAULT 0;
+ALTER TABLE news_items ADD COLUMN previous_title VARCHAR(512);
+ALTER TABLE news_items ADD COLUMN alerts_managed BOOLEAN NOT NULL DEFAULT FALSE;

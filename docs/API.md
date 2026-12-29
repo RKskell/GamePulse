@@ -35,11 +35,20 @@
   "id": 42, "gameId": 2, "gameName": "Dota 2", "steamAppId": 570,
   "source": "STEAM", "category": "UPDATE", "categories": ["UPDATE"], "externalId": "123456789",
   "title": "Update", "sourceUrl": "https://example.org/update",
-  "publishedAt": "2026-01-01T00:00:00Z", "collectedAt": "2026-01-01T00:10:00Z"
+  "publishedAt": "2026-01-01T00:00:00Z", "collectedAt": "2026-01-01T00:10:00Z",
+  "revisedAt": "2026-01-01T01:10:00Z", "revisionCount": 1, "previousTitle": "Update preview"
 }]
 ```
 
 게임의 `appStoreId`는 한국 스토어 조회에 쓰는 앱 번호이며 `officialNewsUrl`은 공식 공지 목록으로 연결된다. `STEAM`은 제목으로 분류하고 `APP_STORE_KR`은 업데이트로 표시한다.
+
+### 수정된 공지
+
+같은 게임·출처·외부 ID의 공지가 다시 수집되면 제목, 원문 링크, 엔드필드 주제의 변경을 반영한다. 검색과 분류 필터는 현재 값으로 동작한다. 게시 시각과 첫 저장 시각, 정렬 기준은 유지된다.
+
+- `revisionCount`는 변경을 감지한 횟수다. 한 번에 여러 필드가 바뀌어도 1만 증가한다. 초기값은 0이다.
+- `revisedAt`은 GamePulse가 마지막 변경을 확인한 UTC 시각이다. 변경을 확인한 적이 없으면 `null`이다. 공급자가 글을 편집한 실제 시각과 다를 수 있다.
+- `previousTitle`은 마지막 변경에서 제목이 달라진 경우에만 직전 제목을 담는다. 그 밖에는 `null`이다. 수정은 `/api/collections`의 `addedCount`에 포함하지 않는다.
 
 ### 엔드필드 공식 공지
 

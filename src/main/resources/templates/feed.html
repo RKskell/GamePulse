@@ -107,6 +107,17 @@
                             <span th:text="${item.title}"></span>
                             <span class="link">원문 보기 ↗</span>
                         </a></h2>
+                        <th:block th:if="${item.revisedAt != null}">
+                            <details class="revision" th:if="${item.previousTitle != null}">
+                                <summary>
+                                    <span th:text="|수정 감지 ${item.revisionCount}회 · ${item.revisedInSeoul()}|"></span>
+                                    <span class="compare">이전 제목</span>
+                                </summary>
+                                <p th:text="${item.previousTitle}"></p>
+                            </details>
+                            <p class="revision" th:unless="${item.previousTitle != null}"
+                               th:text="|수정 감지 ${item.revisionCount}회 · ${item.revisedInSeoul()} · 링크 또는 분류 변경|"></p>
+                        </th:block>
                     </div>
                 </li>
             </ul>

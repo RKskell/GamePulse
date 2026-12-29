@@ -48,7 +48,7 @@ class BrowseIntegrationTest {
 
     private void insert(long gameId, int id, String title) {
         news.insertNews(gameId, "STEAM", Integer.toString(id), title, "https://example.org/" + id,
-                Instant.ofEpochSecond(1700000000L + id), Instant.now(), null);
+                Instant.ofEpochSecond(1700000000L + id), Instant.now(), null, false);
     }
 
     @Test

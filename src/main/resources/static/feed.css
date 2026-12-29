@@ -68,6 +68,10 @@ h2 { font-size: 17px; margin-top: 5px; font-weight: 600; }
 .source { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .link { flex: none; font-size: 13px; color: var(--muted); font-weight: 500; }
 .source:hover .link { color: inherit; }
+.revision { margin-top: 8px; color: #ffce85; font-size: 13px; }
+.revision summary { width: fit-content; cursor: pointer; }
+.revision .compare { margin-left: 6px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.revision p { margin-top: 7px; padding-left: 10px; border-left: 2px solid var(--line); color: var(--muted); overflow-wrap: anywhere; }
 .toggle { background: var(--panel); color: #d1dce9; font-size: 14px; min-height: 39px; padding: 0 12px; gap: 7px; }
 .toggle svg { fill: none; }
 .toggle[aria-pressed=true] { border-color: #476a63; color: var(--accent); }

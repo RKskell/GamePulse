@@ -50,6 +50,15 @@ stateDiagram-v2
 
 최대 3회 시도하며 재시도 기본 대기는 30초와 120초다. 429 응답의 제한 시간이 더 길면 그 시간을 따른다. 발송 후 응답을 받지 못했거나 다음 선점 시 2분 이상 지난 발송 건은 `UNKNOWN`으로 두고 자동 재발송하지 않는다. 외부 서버의 처리와 DB 커밋 사이에 장애가 나면 전달 여부를 확정할 수 없다. 이미 선점한 발송은 관심 해제로 취소되지 않을 수 있다.
 
+## 공지 수정 반영
+
+[NewsBatchService](../src/main/java/dev/gamepulse/service/NewsBatchService.java)는 게임 행을 잠근 뒤 수집한 ID에 해당하는 기존 공지를 한 번에 읽는다. 한 묶음 안에 같은 ID가 반복되면 첫 항목을 사용한다. 새 행만 발송 예약을 검토한다.
+
+- [NewsItem](../src/main/java/dev/gamepulse/domain/NewsItem.java)은 기존 제목과 URL을 대소문자까지 비교하고 엔드필드 주제는 순서와 무관하게 비교한다. 변경이 있으면 JPA가 관리하는 객체에 반영하고 트랜잭션 안에서 갱신한다. 게시 시각만 달라진 경우에는 수정으로 세지 않는다.
+- 검색 피드에서 한 번 확인한 엔드필드 ID는 이후 같은 ID의 로컬 복사본으로 덮어쓰지 않는다. App Store는 최신 버전과 같은 ID 및 출시 시각의 정정을 반영하고 이전 버전 응답은 건너뛴다.
+- 수정으로 발송 자격을 다시 판정하지 않는다. 기존 대기 건은 발송기가 선점할 때의 제목과 링크를 사용한다. 이미 선점한 건이나 전송을 마친 메시지는 소급 변경하지 않는다.
+- 수집 범위 안에 다시 등장한 공지만 비교한다. 본문만 바뀐 경우나 공급자가 삭제한 글은 감지할 수 없다.
+
 ## Steam 공지 복구
 
 [SteamCollectionService](../src/main/java/dev/gamepulse/service/SteamCollectionService.java)는 게임별 최신 20건을 먼저 읽는다. 첫 정상 수집은 이 범위만 저장하고 알림을 예약하지 않는다. 이후 20건이 모두 이전 최신 게시 시각 이상이면 그 시각까지 [Steam API](https://partner.steamgames.com/doc/webapi/ISteamNews)를 추가 조회한다. 이전에 빈 목록으로 초기화한 게임은 저장된 글이 없으므로 조회 가능한 첫 글까지 확인한다.

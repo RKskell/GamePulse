@@ -68,8 +68,14 @@ erDiagram
         varchar official_topics "공식 공지 분류 코드 목록"
         datetime published_at
         datetime collected_at
+        datetime revised_at "마지막 변경 감지 시각"
+        int revision_count "감지한 변경 횟수"
+        varchar previous_title "마지막 변경 직전 제목"
+        boolean alerts_managed "엔드필드 검색 피드 우선"
     }
 ```
+
+- V10은 기존 공지의 변경 감지 횟수를 0으로 시작한다. `revised_at`과 `previous_title`은 최초 저장 시 NULL이다. 변경 시 기존 행을 갱신해 내부 ID와 알림의 외래 키를 보존한다. `alerts_managed`는 검색 피드에서 확인한 엔드필드 글을 로컬 표본이 다시 덮어쓰지 않도록 한다. 해당 출처를 판별할 수 없는 과거 행은 기본값 false에서 시작한다.
 
 - V9의 두 복구 열은 Unix 초 단위로 저장한다. `steam_recovery_since`는 포함하는 하한, `steam_recovery_before`는 제외하는 상한이다. 복구할 구간이 없으면 두 열 모두 NULL이다. 공지·발송 예약과 같은 트랜잭션에서 바뀐다.
 
