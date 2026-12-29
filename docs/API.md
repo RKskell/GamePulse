@@ -13,6 +13,7 @@
 | POST | `/api/favorites/{gameId}` | — | 204 · 관심 등록 |
 | DELETE | `/api/favorites/{gameId}` | — | 204 · 관심 해제 |
 | GET | `/api/health` | — | 200 · DB 조회 및 알림 집계 |
+| GET | `/api/collections` | — | 200 · 게임과 입력별 최근 공지 수집 결과 |
 
 - ID는 양의 정수다. `q`는 최대 100자이며 양쪽 공백을 제거하고 대소문자를 구분하지 않는다. 게임 목록에서는 이름, 공지 목록에서는 제목에 포함된 문자열을 찾는다.
 - `favoritesOnly`의 기본값은 `false`다. 필터를 함께 지정하면 모두 일치해야 한다. 결과가 없으면 빈 배열을 돌려준다.
@@ -82,6 +83,15 @@ YouTube Data API로 조회한 영상은 게시 시각 내림차순, 직접 선�
 | `oldestDueSeconds` | 가장 이른 예약 시각이 지난 뒤의 초 수. 기한이 된 예약이 없으면 `null` |
 
 모든 대상의 이력을 합산한다. 이전 대상의 예약과 과거의 실패도 포함한다. 429로 대기하는 동안에도 지연 시간이 늘어날 수 있다.
+
+### 공지 수집 상태
+
+`GET /api/collections`는 수집을 실행하지 않고 현재 설정과 최근 완료 결과를 배열로 반환한다. 화면은 [수집 상태](http://127.0.0.1:8080/collections)에서 확인한다.
+
+- `gameId`, `gameName`, `source`로 대상을 식별한다. `STEAM`, `APP_STORE_KR`, `ENDFIELD_LOCAL`, `ENDFIELD_ALERTS`로 구분한다.
+- `state`는 꺼짐 `DISABLED`, 입력 미설정 `UNCONFIGURED`, 첫 완료 대기 `WAITING`, 최근 실패 `FAILED`, 마지막 성공 후 주기의 두 배 초과 `STALE`, 성공 `SUCCESS` 순으로 판정한다.
+- `lastAttemptAt`은 마지막으로 끝난 작업의 시작 시각, `lastSuccessAt`은 마지막 성공 시각이다. 둘 다 UTC이며 기록이 없으면 `null`이다. `consecutiveFailures`는 연속 실패 횟수다.
+- `addedCount`는 마지막 작업에서 새로 저장한 공지 수다. 중복만 있으면 0이고 작업 실패나 기록 부재 시 `null`이다. 설정을 끄더라도 이전 결과는 보존한다.
 
 ## 오류
 

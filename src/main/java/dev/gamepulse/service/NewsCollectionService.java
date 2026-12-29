@@ -1,17 +1,15 @@
 package dev.gamepulse.service;
 
+import dev.gamepulse.domain.CollectionSource;
 import dev.gamepulse.dto.GameView;
 import dev.gamepulse.external.AppStoreClient;
 import dev.gamepulse.external.SteamNewsClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.CannotCreateTransactionException;
-import org.springframework.web.client.RestClientException;
 
 import java.util.function.Function;
-import java.util.function.LongBinaryOperator;
+import java.util.function.ToIntBiFunction;
 
 @Service
 public class NewsCollectionService {
@@ -20,17 +18,19 @@ public class NewsCollectionService {
     private final SteamNewsClient steam;
     private final AppStoreClient appStore;
     private final NewsBatchService batches;
+    private final CollectionMonitor monitor;
 
     public NewsCollectionService(FeedService feed, SteamNewsClient steam, AppStoreClient appStore,
-                                 NewsBatchService batches) {
+                                 NewsBatchService batches, CollectionMonitor monitor) {
         this.feed = feed;
         this.steam = steam;
         this.appStore = appStore;
         this.batches = batches;
+        this.monitor = monitor;
     }
 
     public void collect() {
-        collect("Steam", GameView::steamAppId, (id, appId) -> {
+        collect(CollectionSource.STEAM, GameView::steamAppId, (id, appId) -> {
             var items = steam.fetch(appId);
             int added = batches.storeSteam(id, items);
             log.info("Processed {} announcements for appId={}, added={}", items.size(), appId, added);
@@ -39,11 +39,11 @@ public class NewsCollectionService {
     }
 
     public void collectAppStore() {
-        collect("App Store", GameView::appStoreId,
+        collect(CollectionSource.APP_STORE_KR, GameView::appStoreId,
                 (id, appId) -> batches.storeAppStoreRelease(id, appStore.fetch(appId)));
     }
 
-    private void collect(String source, Function<GameView, Long> appIdOf, LongBinaryOperator sync) {
+    private void collect(CollectionSource source, Function<GameView, Long> appIdOf, ToIntBiFunction<Long, Long> sync) {
         int processed = 0;
         int failed = 0;
         long inserted = 0;
@@ -52,13 +52,12 @@ public class NewsCollectionService {
             if (appId == null) {
                 continue;
             }
-            try {
-                inserted += sync.applyAsLong(game.id(), appId);
+            int added = monitor.run(game.id(), source, () -> sync.applyAsInt(game.id(), appId));
+            if (added >= 0) {
+                inserted += added;
                 processed++;
-            } catch (RestClientException | DataAccessException | CannotCreateTransactionException ex) {
+            } else {
                 failed++;
-                log.warn("{} collection failed for appId={} ({}), will retry next cycle",
-                        source, appId, ex.getClass().getSimpleName());
             }
         }
         log.info("{} collection finished games={} failed={} added={}", source, processed, failed, inserted);

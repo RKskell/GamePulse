@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>수집 상태 · GamePulse</title>
+    <link rel="stylesheet" href="/feed.css">
+    <link rel="stylesheet" href="/collections.css">
+</head>
+<body>
+<header th:replace="~{fragments :: header('collections')}"></header>
+<main class="wrap">
+    <div class="heading">
+        <div>
+            <h1>공지 수집 상태</h1>
+            <small>최근에 끝난 수집 기준 · 한국 시간 (KST)</small>
+        </div>
+        <a class="more" href="/collections">새로고침 ↻</a>
+    </div>
+    <p class="empty" th:if="${rows.isEmpty()}">등록된 수집 대상이 없습니다.</p>
+    <table th:unless="${rows.isEmpty()}" aria-label="게임 및 출처별 공지 수집 결과">
+        <thead>
+        <tr>
+            <th scope="col">게임 / 출처</th>
+            <th scope="col">상태</th>
+            <th scope="col">마지막 시도</th>
+            <th scope="col">마지막 성공</th>
+            <th scope="col">연속 실패</th>
+            <th scope="col">신규 저장</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="row : ${rows}">
+            <th scope="row">
+                <a th:href="@{/games/{id}(id=${row.gameId})}" th:text="${row.gameName}"></a>
+                <small th:text="${row.source.label()}"></small>
+            </th>
+            <td><span class="state" th:attr="data-state=${row.state}" th:text="${row.state.label()}"></span></td>
+            <td data-title="마지막 시도"><time th:datetime="${row.lastAttemptAt}" th:text="${row.seoul(row.lastAttemptAt)}"></time></td>
+            <td data-title="마지막 성공"><time th:datetime="${row.lastSuccessAt}" th:text="${row.seoul(row.lastSuccessAt)}"></time></td>
+            <td data-title="연속 실패" th:text="|${row.consecutiveFailures}회|"></td>
+            <td data-title="신규 저장" th:text="${row.addedCount == null ? '—' : row.addedCount + '건'}"></td>
+        </tr>
+        </tbody>
+    </table>
+    <footer>
+        <p>신규 저장 0건은 수집에 성공했지만 새로 저장할 공지가 없었다는 뜻입니다.</p>
+        <p>마지막 성공 후 수집 주기의 두 배가 지나면 지연으로 표시합니다. 실패한 경우에는 실패 표시가 우선합니다.</p>
+        <p>로컬 자료는 저장한 파일만 확인합니다. 엔드필드 새 글을 찾으려면 검색 피드를 설정하세요.</p>
+    </footer>
+</main>
+</body>
+</html>
