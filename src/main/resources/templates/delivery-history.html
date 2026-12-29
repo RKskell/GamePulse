@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>발송 결과 · GamePulse</title>
+    <link rel="stylesheet" href="/feed.css">
+    <link rel="stylesheet" href="/notifications.css">
+</head>
+<body>
+<header th:replace="~{fragments :: header('notifications')}"></header>
+<main class="wrap">
+    <div class="heading">
+        <h1>발송 결과</h1>
+        <a class="more" th:href="@{/settings/notifications(gameId=${gameId})}">알림 설정 →</a>
+    </div>
+    <form class="filters" method="get" action="/settings/notifications/history">
+        <select name="gameId" aria-label="게임 필터">
+            <option value="">전체 게임</option>
+            <option th:each="g : ${games}" th:value="${g.id}" th:selected="${gameId == g.id}" th:text="${g.name}"></option>
+        </select>
+        <select name="status" aria-label="발송 상태">
+            <option value="">전체 상태</option>
+            <option th:each="s : ${statuses}" th:value="${s.name()}" th:selected="${status == s}" th:text="${s.label()}"></option>
+        </select>
+        <button type="submit">조회</button>
+    </form>
+    <div class="caption">
+        <span>최근 예약순 · 한국 시간 (KST)</span>
+        <a th:if="${gameId != null or status != null or history.page > 0}" href="/settings/notifications/history">전체 보기</a>
+    </div>
+    <p class="empty" th:if="${history.items.isEmpty()}"
+       th:text="${gameId == null and status == null and history.page == 0 ? '아직 예약된 Discord 알림이 없습니다.' : '해당 발송 기록이 없습니다.'}"></p>
+    <ul>
+        <li class="delivery" th:each="item : ${history.items}">
+            <span class="badge" th:attr="data-state=${item.status}" th:text="${item.status.label()}"></span>
+            <div class="copy">
+                <div class="meta">
+                    <a th:href="@{/settings/notifications(gameId=${item.gameId})}" th:text="${item.gameName}"></a>
+                    <span th:text="|시도 ${item.attempts}회|"></span>
+                </div>
+                <h2><a th:href="${item.sourceUrl}" target="_blank" rel="noopener noreferrer" th:text="${item.title}"></a></h2>
+                <div class="meta times">
+                    <time th:datetime="${item.collectedAt}" th:text="|수집 ${item.seoul(item.collectedAt)}|"></time>
+                    <time th:if="${item.sentAt != null}" th:datetime="${item.sentAt}" th:text="|발송 ${item.seoul(item.sentAt)}|"></time>
+                    <time th:if="${item.sentAt == null and item.attemptedAt != null}" th:datetime="${item.attemptedAt}"
+                          th:text="|마지막 시도 ${item.seoul(item.attemptedAt)}|"></time>
+                    <time th:if="${item.nextAttemptAt != null}" th:datetime="${item.nextAttemptAt}"
+                          th:text="|다음 시도 예정 ${item.seoul(item.nextAttemptAt)}|"></time>
+                </div>
+            </div>
+        </li>
+    </ul>
+    <nav class="pager" th:if="${history.page > 0 or history.hasNext}" aria-label="발송 기록 페이지">
+        <a th:if="${history.page > 0}" th:href="@{/settings/notifications/history(gameId=${gameId},status=${status},page=${history.page - 1})}">← 이전</a>
+        <span th:text="|${history.page + 1} 페이지|"></span>
+        <a th:if="${history.hasNext}" th:href="@{/settings/notifications/history(gameId=${gameId},status=${status},page=${history.page + 1})}">다음 →</a>
+    </nav>
+    <footer>
+        <p>결과 불명은 Discord 수신 여부를 확인할 수 없는 상태입니다. 중복 방지를 위해 자동으로 다시 보내지 않습니다.</p>
+        <p>제목과 링크는 현재 공지 기준이며 발송 당시와 다를 수 있습니다.</p>
+    </footer>
+</main>
+</body>
+</html>

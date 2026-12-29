@@ -29,6 +29,7 @@
 
     <div class="game-links" th:if="${section == 'detail'}">
         <a th:href="@{/trailers(gameId=${game.id})}">▶ 트레일러 보기</a>
+        <a th:href="@{/settings/notifications(gameId=${game.id})}">알림 설정</a>
         <a th:if="${game.officialNewsUrl != null}" th:href="${game.officialNewsUrl}" target="_blank" rel="noopener noreferrer">공식 공지 · 이벤트 ↗</a>
     </div>
     <section class="official-topics" th:if="${endfield == true}" aria-label="공식 공지 분류">
@@ -42,7 +43,10 @@
         </nav>
     </section>
     <th:block th:if="${section == 'favorites'}">
-        <a class="more saved-trailers" th:unless="${games.isEmpty()}" href="/trailers?favoritesOnly=true">▶ 관심 게임 트레일러</a>
+        <div class="game-links" th:unless="${games.isEmpty()}">
+            <a href="/trailers?favoritesOnly=true">▶ 관심 게임 트레일러</a>
+            <a href="/settings/notifications">게임별 알림 설정</a>
+        </div>
         <div class="empty" th:if="${games.isEmpty()}">
             <p>아직 관심 게임이 없습니다.</p>
             <a href="/games">게임 목록에서 관심 게임 선택하기 →</a>

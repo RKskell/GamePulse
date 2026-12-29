@@ -30,6 +30,11 @@ erDiagram
         varchar category
     }
     games ||--o| favorite_games : "관심 등록"
+    games ||--o| game_notification_preferences : "게임별 새 알림 분류"
+    game_notification_preferences {
+        bigint game_id PK,FK
+        varchar categories "선택 코드 목록, 빈 문자열은 새 알림 끄기"
+    }
     news_items ||--o{ notification_deliveries : "대상별 알림"
     notification_deliveries {
         bigint id PK
@@ -74,6 +79,8 @@ erDiagram
         boolean alerts_managed "엔드필드 검색 피드 우선"
     }
 ```
+
+- V11의 `game_notification_preferences`는 게임마다 최대 한 행이다. 행이 없으면 기본 분류를 따르고, 빈 문자열이면 새 알림을 끈다. 그 외에는 검증된 분류 코드를 쉼표로 구분해 저장한다. 관심 등록과 독립적이므로 관심 해제 후에도 설정은 유지된다.
 
 - V10은 기존 공지의 변경 감지 횟수를 0으로 시작한다. `revised_at`과 `previous_title`은 최초 저장 시 NULL이다. 변경 시 기존 행을 갱신해 내부 ID와 알림의 외래 키를 보존한다. `alerts_managed`는 검색 피드에서 확인한 엔드필드 글을 로컬 표본이 다시 덮어쓰지 않도록 한다. 해당 출처를 판별할 수 없는 과거 행은 기본값 false에서 시작한다.
 

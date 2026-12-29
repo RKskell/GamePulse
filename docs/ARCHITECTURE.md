@@ -50,6 +50,13 @@ stateDiagram-v2
 
 최대 3회 시도하며 재시도 기본 대기는 30초와 120초다. 429 응답의 제한 시간이 더 길면 그 시간을 따른다. 발송 후 응답을 받지 못했거나 다음 선점 시 2분 이상 지난 발송 건은 `UNKNOWN`으로 두고 자동 재발송하지 않는다. 외부 서버의 처리와 DB 커밋 사이에 장애가 나면 전달 여부를 확정할 수 없다. 이미 선점한 발송은 관심 해제로 취소되지 않을 수 있다.
 
+## 게임별 알림 분류와 결과
+
+- [설정 화면](../src/main/resources/templates/notifications.html)은 관심 등록과 독립적으로 게임별 분류를 저장한다. `POST /settings/notifications/{gameId}`에서 `SAVE`는 선택한 분류를 저장하고 `RESET`은 기본값으로 복원한다. 설정 변경은 해당 게임 행을 잠그고 수행한다. 외부 출처의 브라우저 쓰기 요청을 차단한다.
+- [NotificationPreferences](../src/main/java/dev/gamepulse/service/NotificationPreferences.java)는 게임별 선택이 없으면 `DISCORD_CATEGORIES`를 쓴다. 직접 저장한 선택이 환경변수의 기본값을 대체한다. 선택을 모두 해제해 저장하면 이 게임의 신규 예약이 중지된다. 관심 해제 시에도 분류 설정은 남는다.
+- [NewsBatchService](../src/main/java/dev/gamepulse/service/NewsBatchService.java)는 첫 수집 여부와 Discord 대상, 관심 등록을 검사한 후 게임별 규칙을 한 번 읽는다. 선택한 주제가 여러 개 일치해도 공지 하나를 한 번만 예약한다. 분류 변경은 기존 대기 건과 과거 공지에 영향을 주지 않는다.
+- 미리보기는 최근 최대 20건에 선택한 분류를 적용한다. 실제 발송이나 예약은 실행하지 않는다. [발송 결과](API.md)는 재시도 예정 시각이 남은 실패를 `RETRY`로 표시하며 원래 DB 상태와 발송 로직을 바꾸지 않는다.
+
 ## 공지 수정 반영
 
 [NewsBatchService](../src/main/java/dev/gamepulse/service/NewsBatchService.java)는 게임 행을 잠근 뒤 수집한 ID에 해당하는 기존 공지를 한 번에 읽는다. 한 묶음 안에 같은 ID가 반복되면 첫 항목을 사용한다. 새 행만 발송 예약을 검토한다.

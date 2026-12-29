@@ -14,6 +14,7 @@
 | DELETE | `/api/favorites/{gameId}` | — | 204 · 관심 해제 |
 | GET | `/api/health` | — | 200 · DB 조회 및 알림 집계 |
 | GET | `/api/collections` | — | 200 · 게임과 입력별 최근 공지 수집 결과 |
+| GET | `/api/notifications/deliveries` | `gameId`, `status`, `page`, `size` | 200 · 발송 결과와 다음 페이지 여부 |
 
 - ID는 양의 정수다. `q`는 최대 100자이며 양쪽 공백을 제거하고 대소문자를 구분하지 않는다. 게임 목록에서는 이름, 공지 목록에서는 제목에 포함된 문자열을 찾는다.
 - `favoritesOnly`의 기본값은 `false`다. 필터를 함께 지정하면 모두 일치해야 한다. 결과가 없으면 빈 배열을 돌려준다.
@@ -102,6 +103,31 @@ YouTube Data API로 조회한 영상은 게시 시각 내림차순, 직접 선�
 - `lastAttemptAt`은 마지막으로 끝난 작업의 시작 시각, `lastSuccessAt`은 마지막 성공 시각이다. 둘 다 UTC이며 기록이 없으면 `null`이다. `consecutiveFailures`는 연속 실패 횟수다.
 - `addedCount`는 마지막 작업에서 새로 저장한 공지 수다. 중복만 있으면 0이고 작업 실패나 기록 부재 시 `null`이다. 설정을 끄더라도 이전 결과는 보존한다.
 - `recoveryPending`은 Steam에서 확인할 이전 구간이 DB에 남아 있는지 나타낸다. 마지막 시도가 `SUCCESS`여도 값이 `true`라면 추가 복구가 필요하다. 다른 출처에서는 `false`다.
+
+## Discord 발송 결과
+
+`GET /api/notifications/deliveries?status=RETRY&page=0&size=20`은 재시도 대기 건을 최근 예약순으로 조회한다. 게임 번호를 생략하면 모든 게임의 이력이 대상이다. 페이지 번호는 0부터 1,000,000까지이고 크기는 1~100이며 기본 20건이다.
+
+```json
+{
+  "items": [{
+    "gameId": 2, "gameName": "Dota 2", "title": "Update", "sourceUrl": "https://example.org/update",
+    "status": "RETRY", "attempts": 1, "collectedAt": "2026-01-01T00:10:00Z",
+    "attemptedAt": "2026-01-01T00:10:05Z", "sentAt": null, "nextAttemptAt": "2026-01-01T00:10:35Z"
+  }],
+  "page": 0, "hasNext": false
+}
+```
+
+| 상태 | 의미 |
+| --- | --- |
+| `PENDING` / `SENDING` | 발송 대기 / 발송 중 |
+| `SENT` | 발송 완료 |
+| `RETRY` / `FAILED` | 다음 시도가 예약된 실패 / 최종 실패 |
+| `UNKNOWN` | 결과 불명. 자동 재발송하지 않는다. |
+| `CANCELLED` | 관심 해제 등으로 대기 예약 취소 |
+
+공지의 현재 제목과 링크를 반환한다. 개별 시도별 로그는 제공하지 않는다. Webhook 주소와 대상 키, 내부 오류 문자열은 응답에 포함하지 않는다.
 
 ## 오류
 

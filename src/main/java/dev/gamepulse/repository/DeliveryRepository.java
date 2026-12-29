@@ -1,6 +1,7 @@
 package dev.gamepulse.repository;
 
 import dev.gamepulse.dto.Delivery;
+import dev.gamepulse.dto.DeliveryView;
 import dev.gamepulse.domain.NewsCategory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -8,10 +9,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -24,6 +29,43 @@ public class DeliveryRepository {
     }
 
     public record QueueSummary(long scheduled, long sending, long failed, long unknown, Long oldestDueSeconds) {}
+
+    public List<DeliveryView> history(Long gameId, DeliveryView.Status status, int limit, int offset) {
+        String sql = """
+                SELECT g.id AS game_id, g.name, n.title, n.source_url, n.collected_at, d.attempt_count,
+                       d.attempted_at, d.sent_at, d.next_attempt_at,
+                       CASE WHEN d.status = 'FAILED' AND d.next_attempt_at IS NOT NULL THEN 'RETRY'
+                            ELSE d.status END AS display_status
+                FROM notification_deliveries d
+                JOIN news_items n ON n.id = d.news_item_id
+                JOIN games g ON g.id = n.game_id
+                WHERE 1 = 1
+                """;
+        var args = new ArrayList<Object>();
+        if (gameId != null) {
+            sql += " AND n.game_id = ?";
+            args.add(gameId);
+        }
+        if (status == DeliveryView.Status.RETRY) {
+            sql += " AND d.status = 'FAILED' AND d.next_attempt_at IS NOT NULL";
+        } else if (status != null) {
+            sql += " AND d.status = ?";
+            args.add(status.name());
+            if (status == DeliveryView.Status.FAILED) sql += " AND d.next_attempt_at IS NULL";
+        }
+        args.add(limit);
+        args.add(offset);
+        return jdbc.query(sql + " ORDER BY d.id DESC LIMIT ? OFFSET ?", (rs, row) ->
+                new DeliveryView(rs.getLong("game_id"), rs.getString("name"), rs.getString("title"),
+                        rs.getString("source_url"), DeliveryView.Status.valueOf(rs.getString("display_status")),
+                        rs.getInt("attempt_count"), instant(rs, "collected_at"), instant(rs, "attempted_at"),
+                        instant(rs, "sent_at"), instant(rs, "next_attempt_at")), args.toArray());
+    }
+
+    private static Instant instant(ResultSet row, String name) throws SQLException {
+        var value = row.getObject(name, LocalDateTime.class);
+        return value == null ? null : value.toInstant(ZoneOffset.UTC);
+    }
 
     public QueueSummary summary(Instant now) {
         return jdbc.queryForObject("""

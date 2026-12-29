@@ -12,13 +12,11 @@ import dev.gamepulse.repository.GameRepository;
 import dev.gamepulse.repository.NewsRepository;
 import dev.gamepulse.repository.OfficialFeedRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -31,11 +29,11 @@ public class NewsBatchService {
     private final DeliveryRepository deliveries;
     private final DiscordWebhookClient discord;
     private final Clock clock;
-    private final Set<NewsCategory> categories;
+    private final NotificationPreferences preferences;
 
     public NewsBatchService(GameRepository games, NewsRepository news, FavoriteRepository favorites,
                             DeliveryRepository deliveries, DiscordWebhookClient discord, Clock clock, OfficialFeedRepository feeds,
-                            @Value("${gamepulse.discord.categories}") Set<NewsCategory> categories) {
+                            NotificationPreferences preferences) {
         this.games = games;
         this.news = news;
         this.feeds = feeds;
@@ -43,7 +41,7 @@ public class NewsBatchService {
         this.deliveries = deliveries;
         this.discord = discord;
         this.clock = clock;
-        this.categories = categories;
+        this.preferences = preferences;
     }
 
     @Transactional
@@ -87,6 +85,7 @@ public class NewsBatchService {
             return 0;
         }
         var destination = discord.destinationKey().filter(key -> initialized && favorites.existsById(gameId));
+        var selection = destination.map(key -> preferences.selection(gameId));
         var ids = items.stream().map(Announcement::externalId).distinct().toList();
         var existing = news.existingItems(gameId, source, ids).stream()
                 .collect(Collectors.toMap(NewsItem::getExternalId, item -> item));
@@ -105,8 +104,8 @@ public class NewsBatchService {
             }
             news.insertNews(gameId, source, item.externalId(), item.title(), item.url(), item.publishedAt(),
                     clock.instant(), codes, fromAlerts);
-            destination.filter(key -> topics.stream().anyMatch(categories::contains))
-                    .ifPresent(key -> deliveries.enqueue(gameId, source, item.externalId(), key, clock.instant()));
+            selection.filter(rule -> rule.matches(topics)).ifPresent(rule ->
+                    deliveries.enqueue(gameId, source, item.externalId(), destination.orElseThrow(), clock.instant()));
             added++;
         }
         return added;

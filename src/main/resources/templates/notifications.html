@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>알림 설정 · GamePulse</title>
+    <link rel="stylesheet" href="/feed.css">
+    <link rel="stylesheet" href="/notifications.css">
+    <script defer src="/notifications.js"></script>
+</head>
+<body>
+<header th:replace="~{fragments :: header('notifications')}"></header>
+<main class="wrap">
+    <div class="heading">
+        <h1>알림 설정</h1>
+        <a class="more" href="/settings/notifications/history">발송 결과 →</a>
+    </div>
+    <section class="channel" aria-label="Discord 연결 설정">
+        <strong th:classappend="${enabled ? 'active' : ''}"
+                th:text="${enabled ? 'Discord 자동 발송 켜짐' : 'Discord 자동 발송 꺼짐'}"></strong>
+        <p th:text="${enabled ? '관심 게임에서 새로 수집한 공지만 알림 대상입니다.' : '분류를 미리 저장할 수 있습니다. 전송하려면 로컬에서 Discord 자동 발송을 켜세요.'}"></p>
+    </section>
+    <p class="empty" th:if="${games.isEmpty()}">등록된 게임이 없습니다.</p>
+    <th:block th:if="${game != null}">
+        <form class="picker" action="/settings/notifications" method="get">
+            <label for="gameId">게임 선택</label>
+            <select id="gameId" name="gameId">
+                <option th:each="g : ${games}" th:value="${g.id}" th:selected="${g.id == game.id}"
+                        th:text="${(favoriteIds.contains(g.id) ? '★ ' : '') + g.name}"></option>
+            </select>
+            <button class="quiet" type="submit">불러오기</button>
+        </form>
+        <p class="notice" role="status" th:if="${notice}" th:text="${notice}"></p>
+        <div class="columns">
+            <section class="settings">
+                <div class="identity">
+                    <span th:replace="~{fragments :: icon(${game.steamAppId})}"></span>
+                    <div>
+                        <h2><a th:href="@{/games/{id}(id=${game.id})}" th:text="${game.name}"></a></h2>
+                        <small th:text="${favoriteIds.contains(game.id) ? '★ 관심 게임' : '관심 미등록'}"></small>
+                        <small th:text="${selection.inherited ? ' · 기본값 사용' : (selection.categories.isEmpty() ? ' · 새 알림 꺼짐' : ' · 직접 설정')}"></small>
+                    </div>
+                </div>
+                <p class="hint" th:unless="${favoriteIds.contains(game.id)}">
+                    알림을 받으려면 <a class="more" th:href="@{/games/{id}(id=${game.id})}">게임 상세에서 관심 등록</a>하세요.
+                </p>
+                <form id="preferences" th:action="@{/settings/notifications/{id}(id=${game.id})}" method="post">
+                    <fieldset>
+                        <legend>받을 소식</legend>
+                        <div class="options">
+                            <label th:each="topic : ${topics}">
+                                <input type="checkbox" name="categories" th:value="${topic.name()}"
+                                       th:checked="${selection.categories.contains(topic)}">
+                                <span th:text="${topic.name() == 'NEWS' ? '기타 소식' : topic.label()}"></span>
+                            </label>
+                        </div>
+                    </fieldset>
+                    <p class="hint">하나라도 일치하면 한 번만 보냅니다. 모두 해제하고 저장하면 이 게임의 새 알림을 끕니다.</p>
+                    <div class="actions">
+                        <button type="submit" name="action" value="SAVE">선택 저장</button>
+                        <button class="quiet" type="submit" name="action" value="RESET">기본값 복원</button>
+                    </div>
+                    <small th:text="|기본값 · ${defaults}|"></small>
+                </form>
+            </section>
+            <section class="preview" aria-labelledby="preview-title">
+                <h2 id="preview-title">알림 미리보기</h2>
+                <p class="hint">최근 공지에서 선택한 분류에 맞는 예시입니다. 실제 메시지를 보내지 않습니다.</p>
+                <noscript>저장한 뒤 선택 결과를 확인하세요.</noscript>
+                <p class="matches" aria-live="polite">최근 <span th:text="${examples.size()}"></span>건 중 <strong id="matches" th:text="${matching}"></strong>건 일치</p>
+                <p class="empty" id="noMatches" th:hidden="${matching > 0}"
+                   th:text="${examples.isEmpty() ? '저장된 공지가 없습니다.' : '일치하는 공지가 없습니다.'}"></p>
+                <ul class="examples">
+                    <li th:each="example : ${examples}" th:attr="data-topics=${example.topics}" th:hidden="${!example.matches}">
+                        <strong th:text="${game.name}"></strong>
+                        <a th:href="${example.sourceUrl}" target="_blank" rel="noopener noreferrer" th:text="${example.title}"></a>
+                    </li>
+                </ul>
+            </section>
+        </div>
+    </th:block>
+    <footer>변경한 설정은 이후 새로 수집되는 공지에 적용됩니다. 이미 예약된 알림은 유지되며 지난 공지는 다시 보내지 않습니다.</footer>
+</main>
+</body>
+</html>

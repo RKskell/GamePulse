@@ -8,7 +8,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        // Reject cross-origin browser writes to the local user's favorites, including form posts.
+        // Reject cross-origin browser writes to local settings, including form posts.
+        registry.addMapping("/settings/notifications/*").allowedOrigins();
         registry.addMapping("/games/*/favorite").allowedOrigins();
         registry.addMapping("/api/favorites/*").allowedOrigins();
     }
