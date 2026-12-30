@@ -20,6 +20,13 @@ body:has(dialog[open]) { overflow: hidden; }
 .player-bar h2 { margin: 0; }
 .player-bar button { min-height: 36px; padding: 0 12px; background: #253044; color: white; font-size: 14px; }
 .player-bar button:disabled { opacity: .4; cursor: default; }
+.sources { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+#channel { color: var(--muted); }
+#channel:hover { color: var(--accent); }
+.playback-notice { display: flex; align-items: center; gap: 12px; background: #342c22; color: #ffdfac; font-size: 14px; }
+#playbackStatus:not(:empty) { padding: 12px 0 12px 16px; flex: 1; }
+#retryClip { flex: none; margin-right: 12px; min-height: 36px; padding: 0 10px; font-size: 14px; }
+#retryClip[hidden] { display: none; }
 #closePlayer { flex: none; font-size: 24px; }
 iframe { display: block; width: 100%; aspect-ratio: 16/9; min-height: 200px; background: black; border: 0; }
 footer a { margin-left: 8px; text-decoration: underline; }
@@ -32,7 +39,8 @@ footer a { margin-left: 8px; text-decoration: underline; }
     .search { justify-content: space-between; }
     .field { flex: 1 0 100%; }
     .player-bar { flex-wrap: wrap; font-size: 13px; padding: 10px; }
-    .player-bar > div:first-child { flex: 1; }
+    .player-bar > div:first-child { flex: 1; min-width: 0; }
+    .sources { flex-direction: column; }
     .player-bar button { padding: 0 8px; }
     .gallery { grid-template-columns: minmax(0,1fr); gap: 24px; }
 }

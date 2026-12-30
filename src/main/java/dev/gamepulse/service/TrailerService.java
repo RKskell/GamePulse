@@ -2,6 +2,7 @@ package dev.gamepulse.service;
 
 import dev.gamepulse.dto.GameView;
 import dev.gamepulse.dto.Trailer;
+import dev.gamepulse.dto.YouTubeChannel;
 import dev.gamepulse.external.YouTubeClient;
 import dev.gamepulse.repository.TrailerRepository;
 import org.slf4j.Logger;
@@ -36,18 +37,20 @@ public class TrailerService {
         this.clock = clock;
     }
 
+    public Map<Long, String> channelIds() {
+        return trailers.channels().stream().filter(YouTubeChannel::valid)
+                .collect(Collectors.toMap(YouTubeChannel::gameId, YouTubeChannel::channelId));
+    }
+
     public void refresh() {
         if (!youtube.configured()) return;
-        var selected = feed.games().stream().filter(g -> g.appStoreId() != null)
-                .map(GameView::id).collect(Collectors.toSet());
-        for (var seed : trailers.curated()) {
-            if (!selected.remove(seed.gameId())) continue;
+        for (var channel : trailers.channels()) {
             try {
-                var list = youtube.recent(seed);
-                recent.put(seed.gameId(), new Snapshot(clock.instant().plus(Duration.ofDays(1)), List.copyOf(list)));
-                log.info("YouTube game={} results={}", seed.gameId(), list.size());
+                var list = youtube.recent(channel);
+                recent.put(channel.gameId(), new Snapshot(clock.instant().plus(Duration.ofDays(1)), List.copyOf(list)));
+                log.info("YouTube game={} results={}", channel.gameId(), list.size());
             } catch (RestClientException ex) {
-                log.warn("YouTube unavailable game={} ({})", seed.gameId(), ex.getClass().getSimpleName());
+                log.warn("YouTube unavailable game={} ({})", channel.gameId(), ex.getClass().getSimpleName());
             }
         }
     }

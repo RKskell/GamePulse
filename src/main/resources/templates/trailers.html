@@ -41,7 +41,7 @@
     <div class="gallery">
         <article th:each="clip : ${trailers}">
             <a class="clip" th:href="${clip.watchUrl()}" target="_blank" rel="noopener noreferrer"
-               th:attr="data-video=${clip.videoId},data-title=${clip.title},data-game=${clip.gameName}"
+               th:attr="data-video=${clip.videoId},data-title=${clip.title},data-game=${clip.gameName},data-channel=${channels[clip.gameId]}"
                th:aria-label="|${clip.gameName} · ${clip.title} 재생|">
                 <div class="poster">
                     <img alt="" loading="lazy" th:src="|https://i.ytimg.com/vi/${clip.videoId}/hqdefault.jpg|">
@@ -65,8 +65,15 @@
         <button type="button" id="closePlayer" aria-label="닫기" autofocus>×</button>
     </div>
     <div id="screen"></div>
+    <div class="playback-notice">
+        <p id="playbackStatus" role="status" aria-atomic="true"></p>
+        <button type="button" id="retryClip" hidden>다시 시도</button>
+    </div>
     <div class="player-bar">
-        <a class="more" id="original" target="_blank" rel="noopener noreferrer">YouTube에서 보기 ↗</a>
+        <div class="sources">
+            <a class="more" id="original" target="_blank" rel="noopener noreferrer">YouTube에서 보기 ↗</a>
+            <a id="channel" target="_blank" rel="noopener noreferrer" hidden>공식 채널 ↗</a>
+        </div>
         <div class="steps">
             <button type="button" id="prevClip">← 이전</button>
             <button type="button" id="nextClip">다음 →</button>

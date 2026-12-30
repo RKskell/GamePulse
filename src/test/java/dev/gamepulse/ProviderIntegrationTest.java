@@ -3,6 +3,7 @@ package dev.gamepulse;
 import dev.gamepulse.domain.NewsCategory;
 import dev.gamepulse.dto.Announcement;
 import dev.gamepulse.dto.Trailer;
+import dev.gamepulse.dto.YouTubeChannel;
 import dev.gamepulse.external.AppStoreClient;
 import dev.gamepulse.external.DiscordWebhookClient;
 import dev.gamepulse.external.YouTubeClient;
@@ -80,14 +81,39 @@ class ProviderIntegrationTest {
     }
 
     @Test
+    void channelSearchSurvivesMissingVideosAndAnotherChannelsFailure() {
+        when(clock.instant()).thenReturn(NOW);
+        when(youtube.configured()).thenReturn(true);
+        var game = feed.games("명조").getFirst();
+        db.update("DELETE FROM trailers WHERE game_id=?", game.id());
+        assertThat(trailers.channelIds()).hasSize(4)
+                .containsEntry(game.id(), "UCKuq0c-RXYaulECSuu5hFug")
+                .containsEntry(feed.games("엔드필드").getFirst().id(), "UCIf9gYpmmIJV7flBhUhuqYQ")
+                .containsEntry(feed.games("스타레일").getFirst().id(), "UCH33CJMcI0XZUpIhWRHiUuw")
+                .containsEntry(feed.games("원신").getFirst().id(), "UCcum1rCJ5GJeQ_xv0xrohqg");
+        var clip = new Trailer(game.id(), game.name(), "1234567890B", "신규 PV", "공식 영상", NOW);
+        when(youtube.recent(any())).thenAnswer(call -> {
+            YouTubeChannel channel = call.getArgument(0);
+            if (channel.gameId() != game.id()) throw new RestClientException("unavailable");
+            return List.of(clip);
+        });
+        trailers.refresh();
+        verify(youtube, times(4)).recent(any());
+        assertThat(trailers.search(game.id(), "", false)).containsExactly(clip);
+        when(clock.instant()).thenReturn(NOW.plusSeconds(86400));
+        assertThat(trailers.search(game.id(), "", false)).isEmpty();
+    }
+
+    @Test
     void videoRefreshDeduplicatesAndRetainsCuratedCatalogDuringOutage() {
         when(clock.instant()).thenReturn(NOW);
         when(youtube.configured()).thenReturn(true);
         var game = feed.games("엔드필드").getFirst();
         var clip = new Trailer(game.id(), game.name(), "1234567890A", "새 PV", "공식 영상", NOW);
         when(youtube.recent(any())).thenAnswer(call -> {
-            Trailer seed = call.getArgument(0);
-            return seed.gameId() == game.id() ? List.of(clip, clip) : List.of();
+            YouTubeChannel channel = call.getArgument(0);
+            var duplicate = new Trailer(game.id(), game.name(), "qZijew4BVvs", "출시 PV", "공식 영상", NOW);
+            return channel.gameId() == game.id() ? List.of(clip, duplicate) : List.of();
         });
         trailers.refresh();
         verify(youtube, times(4)).recent(any());

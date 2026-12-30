@@ -2,6 +2,7 @@ package dev.gamepulse.external;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import dev.gamepulse.dto.Trailer;
+import dev.gamepulse.dto.YouTubeChannel;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.HtmlUtils;
@@ -25,14 +26,10 @@ public class YouTubeClient {
         return configured;
     }
 
-    public List<Trailer> recent(Trailer seed) {
+    public List<Trailer> recent(YouTubeChannel source) {
         if (!configured) return List.of();
-        // Resolve the channel from a reviewed official video instead of matching display names.
-        var origin = items("/videos?part=snippet&id={id}", seed.videoId()).path(0);
-        String channel = origin.path("snippet").path("channelId").asText();
-        if (!seed.videoId().equals(origin.path("id").asText()) || !channel.matches("UC[0-9A-Za-z_-]{22}")) {
-            throw new RestClientException("Invalid YouTube channel");
-        }
+        if (!source.valid()) throw new RestClientException("Invalid YouTube channel");
+        String channel = source.channelId();
         var results = items("/search?part=snippet&type=video&channelId={id}&order=date&maxResults=12"
                 + "&regionCode=KR&videoEmbeddable=true&videoSyndicated=true&q={query}", channel,
                 "PV|트레일러|쇼케이스|전투 시연|캐릭터 플레이|Trailer");
@@ -45,7 +42,7 @@ public class YouTubeClient {
                     || title.isEmpty() || title.length() > 300
                     || !"none".equals(snippet.path("liveBroadcastContent").asText())) continue;
             try {
-                trailers.add(new Trailer(seed.gameId(), seed.gameName(), id, title, "공식 영상",
+                trailers.add(new Trailer(source.gameId(), source.gameName(), id, title, "공식 영상",
                         Instant.parse(snippet.path("publishedAt").asText())));
             } catch (DateTimeParseException ignored) {
                 // A malformed entry should not hide other videos.

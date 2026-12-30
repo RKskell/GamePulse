@@ -63,6 +63,7 @@ erDiagram
         bigint steam_app_id UK "다른 공급자를 위해 NULL 허용"
         bigint app_store_id UK "한국 스토어 앱 번호"
         varchar official_news_url "공식 홈페이지 공지 링크"
+        varchar youtube_channel_id "확인한 공식 채널 ID, 미등록 시 NULL"
         boolean steam_initialized
         bigint steam_recovery_since "복구할 최초 게시 초"
         bigint steam_recovery_before "다음 Steam enddate"
@@ -100,6 +101,7 @@ erDiagram
 - `published_at`은 출처의 게시 시각, `collected_at`은 최초 저장 시각이다. 모두 UTC로 보관한다. 최신순 정렬은 게시 시각과 내부 ID를 사용한다.
 - 게임이나 출처가 다르면 외부 ID가 같아도 다른 공지다. 발송 예약도 세 열을 모두 비교한다. 한국 App Store는 `source=APP_STORE_KR`, `external_id=앱번호:버전`을 사용한다. 첫 출시 정보는 기준으로만 저장하며 이후에는 기존 최신 출시 시각보다 늦은 버전만 처리한다. `steam_initialized`는 Steam 전용이다.
 - V6은 기존 게임을 유지하고 한국 App Store 게임 4종과 직접 선정한 트레일러 정보를 추가한다. 영상 행은 출처별 앱 번호로 게임을 찾는다. YouTube API가 돌려준 추가 검색 결과는 메모리에서만 다룬다.
+- [V13](../src/main/resources/db/migration/V13__official_youtube_channels.sql)은 [엔드필드](https://www.youtube.com/@arknightsendfieldKR), [원신](https://www.youtube.com/@Genshinimpact_KR), [스타레일](https://www.youtube.com/@Honkaistarrail_kr), [명조](https://www.youtube.com/@WW_KR_Official)의 한국 공식 채널 ID를 게임에 연결한다. 선별 영상의 게시자 주소와 해당 채널이 제공한 RSS 링크의 `channel_id`를 대조했다. 채널이 바뀌면 재확인 후 새 마이그레이션으로 변경한다.
 - 제목과 원문 URL을 수집하며 본문과 요약은 저장하지 않는다.
 - V7에서 한국 엔드필드 공지는 `ENDFIELD_KR`과 원문 번호로 식별한다. 번호의 앞자리 0도 보존한다. 로컬 파일과 원격 피드는 첫 동기화 기준을 따로 두며 같은 원문은 한 번만 저장한다. `official_topics`에는 미리 정한 분류 코드만 쉼표로 구분해 기록한다. 한 글에 여러 분류가 있어도 공지와 대상별 발송은 각각 한 건이다.
 - 게임별 첫 정상 Steam 수집은 기존 공지 적재로 처리한다. V5 적용 시 이미 Steam 공지가 있는 게임은 초기화된 것으로 간주한다. 이후 게임 행을 잠그고 기존 외부 ID를 확인한 뒤 새 공지와 발송 대기 행을 같은 트랜잭션에 기록한다.

@@ -136,6 +136,9 @@ class BrowseIntegrationTest {
         mvc.perform(get("/trailers").param("gameId", Long.toString(endfield)))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("data-video=\"qZijew4BVvs\"")))
+                .andExpect(content().string(containsString("data-channel=\"UCIf9gYpmmIJV7flBhUhuqYQ\"")))
+                .andExpect(content().string(containsString("role=\"status\"")))
+                .andExpect(content().string(containsString("href=\"https://www.youtube.com/watch?v=qZijew4BVvs\"")))
                 .andExpect(content().string(not(containsString("data-video=\"nSE38xjMLqE\""))))
                 .andExpect(content().string(not(containsString("<iframe"))));
         mvc.perform(get("/games/{id}", endfield)).andExpect(status().isOk())

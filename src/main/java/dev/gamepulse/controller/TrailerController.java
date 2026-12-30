@@ -28,6 +28,7 @@ public class TrailerController {
                           @RequestParam(defaultValue = "") @Size(max = 100) String q,
                           @RequestParam(defaultValue = "false") boolean favoritesOnly, Model model) {
         model.addAttribute("trailers", trailers.search(gameId, q, favoritesOnly));
+        model.addAttribute("channels", trailers.channelIds());
         model.addAttribute("games", feed.games());
         model.addAttribute("gameId", gameId);
         model.addAttribute("q", q.strip());

@@ -1,6 +1,7 @@
 package dev.gamepulse.repository;
 
 import dev.gamepulse.dto.Trailer;
+import dev.gamepulse.dto.YouTubeChannel;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -12,6 +13,14 @@ public class TrailerRepository {
 
     public TrailerRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+    }
+
+    public List<YouTubeChannel> channels() {
+        return jdbc.query("""
+                SELECT id, name, youtube_channel_id FROM games
+                WHERE youtube_channel_id IS NOT NULL ORDER BY id
+                """, (rs, row) -> new YouTubeChannel(rs.getLong("id"), rs.getString("name"),
+                rs.getString("youtube_channel_id")));
     }
 
     public List<Trailer> curated() {
