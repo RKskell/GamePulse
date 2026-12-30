@@ -20,6 +20,7 @@ flowchart LR
     EC --> N
     W --> T["TrailerService"]
     W --> ECAL["EventCalendarService"] --> ER["EventRepository"] --> DB
+    W --> ED["EventEditor"] --> ER
     T --> DB
     Y["TrailerScheduler"] --> T
     T --> YT["YouTube Data API · 선택"]
@@ -75,7 +76,9 @@ stateDiagram-v2
 
 [일정](../src/main/java/dev/gamepulse/domain/GameEvent.java)의 시작 시각은 포함하고 종료 시각은 제외한다. 자정 종료라면 전날까지 표시한다. 조건부 종료 일정은 무기한 진행 중으로 추정하지 않는다. 취소가 확인된 경우에는 취소 상태가 우선한다. 날짜별 건수는 게임과 상태 조건을 적용한 뒤 계산한다.
 
-일정은 공식 공지에서 직접 확인한 일부 자료다. 새 공지 수집이나 Discord 발송과 분리했다. 추가·변경·취소는 공식 근거 확인 후 새 마이그레이션으로 반영한다. 이미 적용한 마이그레이션은 수정하지 않는다.
+[일정 관리 화면](../src/main/resources/templates/event-form.html)은 게임별 공식 공지 상세 링크와 공지에 적힌 서버 시간대를 입력받는다. [EventEditor](../src/main/java/dev/gamepulse/service/EventEditor.java)는 링크 형식과 시간 범위를 검사한다. 링크의 본문이나 일정의 사실 여부는 사용자가 확인한다. 서버가 입력 주소를 호출하지 않는다. 등록과 수정은 게임 행을 잠근 상태에서 제목과 시작이 같은 회차를 검사한다. 시작 시각이 없는 일정끼리는 서버 시작일을 비교한다.
+
+수정·취소·복구는 화면을 열 때 받은 버전 번호와 DB 값이 일치해야 성공한다. 다른 탭의 변경이 먼저 저장되면 HTTP 409를 반환한다. 저장 후에는 해당 게임의 시작 월로 이동한다. 일정 변경은 공지와 Discord 발송 기록에 영향을 주지 않는다. 다른 출처에서의 브라우저 쓰기를 제한하지만 로그인과 사용자 격리가 없는 로컬 단일 사용자 기능이다.
 
 ## 한국 iOS 버전 기록
 

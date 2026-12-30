@@ -12,8 +12,12 @@
 <main class="wrap">
     <div class="heading">
         <h1>이벤트 캘린더</h1>
-        <a class="more" href="/events">이번 달 전체 보기</a>
+        <div class="event-actions">
+            <a class="more" href="/events">이번 달 전체 보기</a>
+            <a class="create-event" th:href="@{/events/new(gameId=${gameId})}">＋ 일정 등록</a>
+        </div>
     </div>
+    <p class="event-notice" role="status" th:if="${notice}" th:text="${notice}"></p>
     <form class="filters" method="get" action="/events">
         <input type="hidden" name="month" th:value="${month}">
         <input th:if="${calendar.day != null}" type="hidden" name="day" th:value="${calendar.day}">
@@ -49,7 +53,7 @@
                 </div>
                 <div class="legend"><span>일정 있음</span><span>오늘</span></div>
             </section>
-            <p class="guide">공식 공지에서 직접 확인한 아시아 서버 일정입니다. 시각은 한국 시간(KST)으로 표시합니다.</p>
+            <p class="guide">시각은 한국 시간(KST)으로 표시합니다. 상태는 조회하는 순간을 기준으로 계산합니다.</p>
             <p class="guide">시작 시각이 없으면 서버 날짜를 사용합니다. 종료 조건만 있는 일정은 시작일에만 표시합니다.</p>
         </aside>
         <section id="agenda" aria-label="이벤트 목록">
@@ -73,8 +77,12 @@
                     <dt>종료</dt><dd th:text="${event.endLabel()}"></dd>
                 </dl>
                 <div class="reference">
-                    <span th:text="|공지 ${event.noticeDate} · 서버 UTC${event.serverOffset}|"></span>
-                    <a class="more" th:href="${event.sourceUrl}" rel="noopener noreferrer" target="_blank">공식 공지 ↗</a>
+                    <span th:text="|공지 ${event.noticeDate} · 서버 UTC${event.offsetLabel()}|"></span>
+                    <div class="event-actions">
+                        <a class="more" th:href="${event.sourceUrl}" rel="noopener noreferrer" target="_blank">공식 공지 ↗</a>
+                        <a th:href="@{/events/{game}/{key}/edit(game=${event.gameId},key=${event.eventKey})}"
+                           th:aria-label="|${event.title} 일정 관리|">일정 관리</a>
+                    </div>
                 </div>
             </article>
         </section>

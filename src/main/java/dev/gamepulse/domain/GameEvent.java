@@ -7,7 +7,7 @@ import java.time.format.DateTimeFormatter;
 
 public record GameEvent(long gameId, String gameName, String eventKey, String title, String sourceUrl,
                         LocalDate noticeDate, ZoneOffset serverOffset, Instant startsAt, LocalDate startsOn,
-                        Instant endsAt, String endNote, @JsonIgnore boolean cancelled) {
+                        Instant endsAt, String endNote, @JsonIgnore boolean cancelled, @JsonIgnore long revision) {
     public static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm").withZone(SEOUL);
 
@@ -35,6 +35,10 @@ public record GameEvent(long gameId, String gameName, String eventKey, String ti
 
     public boolean includes(LocalDate date) {
         return !date.isBefore(firstDay()) && !date.isAfter(lastDay());
+    }
+
+    public String offsetLabel() {
+        return serverOffset.equals(ZoneOffset.UTC) ? "+00:00" : serverOffset.getId();
     }
 
     public String startLabel() {

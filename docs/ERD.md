@@ -18,6 +18,7 @@ erDiagram
         datetime ends_at "UTC"
         varchar end_note "종료 조건"
         boolean cancelled
+        bigint revision "일정 변경 충돌 검사"
     }
     games ||--o{ app_store_history : "한국 스토어에서 확인한 날짜"
     app_store_history {
@@ -104,6 +105,7 @@ erDiagram
 ```
 
 - [V15](../src/main/resources/db/migration/V15__game_events.sql)는 엔드필드 아시아 서버의 [버전 공지](https://endfield.gryphline.com/ko-kr/news/0740), [선물 정리 이벤트](https://endfield.gryphline.com/ko-kr/news/1318), [사전 예약](https://endfield.gryphline.com/ko-kr/news/8984)에서 직접 확인한 회차를 담는다. 공지 한 건에 여러 회차가 있어 게임과 회차 키를 묶어 식별한다. 한 회차의 일정이 바뀌면 같은 키로 수정한다. 시작 시각과 서버 날짜 중 하나, 종료 시각과 종료 조건 중 하나를 기록한다.
+- [V16](../src/main/resources/db/migration/V16__event_revision.sql)은 모든 일정에 `revision`을 0으로 초기화한다. 수정·취소·복구에 성공할 때마다 1씩 올린다. 공지의 `revision_count`와 독립적으로 관리한다. 취소한 일정도 기존 게임과 회차 키를 유지한다.
 - V12의 `app_store_history`에는 [엔드필드](https://apps.apple.com/kr/app/id6752642477), [원신](https://apps.apple.com/kr/app/id1517783697), [붕괴: 스타레일](https://apps.apple.com/kr/app/id1599719154), [명조](https://apps.apple.com/kr/app/id6475033368)의 한국 스토어에서 직접 확인한 버전 번호와 표시일 일부를 담았다. 앱 번호와 버전 번호가 복합 기본 키다. 날짜에는 시각이나 시간대를 덧붙이지 않는다. 추후 보완은 새 마이그레이션으로 추가한다.
 
 - V11의 `game_notification_preferences`는 게임마다 최대 한 행이다. 행이 없으면 기본 분류를 따르고, 빈 문자열이면 새 알림을 끈다. 그 외에는 검증된 분류 코드를 쉼표로 구분해 저장한다. 관심 등록과 독립적이므로 관심 해제 후에도 설정은 유지된다.

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${event == null ? '일정 등록 · GamePulse' : '일정 관리 · GamePulse'}"></title>
+    <link rel="stylesheet" href="/feed.css">
+    <link rel="stylesheet" href="/events.css">
+</head>
+<body>
+<header th:replace="~{fragments :: header('events')}"></header>
+<main class="wrap editor">
+    <a class="back" th:href="${event == null} ? @{/events(gameId=${selected?.id})} : @{/events(gameId=${event.gameId},month=${#temporals.format(event.firstDay(), 'yyyy-MM')})}">← 캘린더로</a>
+    <div class="heading">
+        <h1 th:text="${event == null ? '일정 등록' : '일정 관리'}"></h1>
+        <a class="more" th:if="${event != null}" th:href="${event.sourceUrl}" rel="noopener noreferrer" target="_blank">공식 공지 ↗</a>
+    </div>
+    <p class="event-notice" role="alert" th:if="${problem != null}" th:text="${problem}"></p>
+    <p class="event-notice" th:if="${event?.cancelled == true}">취소된 일정입니다. 내용을 수정해도 취소 상태는 유지됩니다.</p>
+    <form class="event-form" th:object="${form}" method="post"
+          th:action="${event == null} ? @{/events/new} : @{/events/{game}/{key}/edit(game=${event.gameId},key=${event.eventKey})}">
+        <input th:if="${event != null}" type="hidden" name="revision" th:value="${event.revision}">
+        <fieldset>
+            <legend>공식 공지</legend>
+            <label th:if="${event == null}">게임
+                <select name="gameId" required>
+                    <option value="">게임 선택</option>
+                    <option th:each="g : ${games}" th:value="${g.id}" th:text="${g.name}" th:selected="${selected?.id == g.id}"></option>
+                </select>
+            </label>
+            <p class="game-name" th:if="${event != null}" th:text="${event.gameName}"></p>
+            <label>이벤트 제목<input th:field="*{title}" maxlength="160" required placeholder="여러 회차라면 회차도 적어 주세요"></label>
+            <label>공식 공지 주소<input type="url" th:field="*{sourceUrl}" required maxlength="512" placeholder="https://" aria-describedby="source-hint"></label>
+            <p id="source-hint">게임 공식 뉴스 또는 Steam 공지의 숫자 ID로 끝나는 상세 주소를 입력하세요. 주소 뒤의 추적 정보는 제외하세요.</p>
+            <p th:if="${selected?.officialNewsUrl != null}">
+                <a class="more" th:href="${selected.officialNewsUrl}" target="_blank" rel="noopener noreferrer"
+                   th:text="|${selected.name} 공식 공지 목록 ↗|"></a>
+            </p>
+            <label>공지 게시일<input type="date" th:field="*{noticeDate}" required></label>
+        </fieldset>
+        <fieldset>
+            <legend>진행 기간</legend>
+            <p>공지에 적힌 서버 시각을 그대로 입력하세요. 캘린더에서 한국 시간으로 변환합니다.</p>
+            <label>서버 시간대 (UTC)
+                <input th:field="*{offset}" maxlength="6" list="offsets" required placeholder="+08:00">
+            </label>
+            <datalist id="offsets">
+                <option value="+08:00">엔드필드 아시아</option>
+                <option value="+09:00">한국</option>
+                <option value="+00:00">UTC</option>
+                <option value="-05:00">UTC-5</option>
+            </datalist>
+            <div class="event-pair">
+                <label>시작 날짜<input type="date" th:field="*{startDate}" required></label>
+                <label>시작 시각 (미공개 시 비움)<input type="time" th:field="*{startTime}"></label>
+            </div>
+            <div class="event-pair">
+                <label>종료 날짜<input type="date" th:field="*{endDate}"></label>
+                <label>종료 시각<input type="time" th:field="*{endTime}"></label>
+            </div>
+            <label>종료 조건<input th:field="*{endNote}" maxlength="160" placeholder="예시 · 다음 업데이트 점검 전"></label>
+            <p>종료 날짜와 시각을 모르면 두 칸을 비우고 공지에 적힌 종료 조건을 입력하세요.</p>
+        </fieldset>
+        <button type="submit" th:text="${event == null ? '일정 등록' : '변경 저장'}"></button>
+    </form>
+    <details th:if="${event != null}" class="event-change">
+        <summary th:text="${event.cancelled ? '취소한 일정 복구' : '일정 취소'}"></summary>
+        <p th:text="${event.cancelled ? '저장된 기간으로 진행 상태를 다시 계산합니다.' : '목록에 취소로 표시하고 기존 공지와 발송 기록은 보존합니다.'}"></p>
+        <p>위에서 저장하지 않은 변경은 적용되지 않습니다.</p>
+        <form method="post" th:action="@{/events/{game}/{key}/{action}(game=${event.gameId},key=${event.eventKey},action=${event.cancelled ? 'restore' : 'cancel'})}">
+            <input type="hidden" name="revision" th:value="${event.revision}">
+            <button type="submit" th:text="${event.cancelled ? '일정 복구 확인' : '일정 취소 확인'}"></button>
+        </form>
+    </details>
+</main>
+</body>
+</html>

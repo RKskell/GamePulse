@@ -1,4 +1,23 @@
 .heading .more, .guide { font-size: 14px; }
+.event-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.create-event { background: var(--accent); color: #092a22; font-weight: 700; font-size: 14px; border-radius: 9px; padding: 11px 16px; }
+.create-event:hover { color: #092a22; filter: brightness(1.1); }
+.event-notice { padding: 12px 16px; margin-bottom: 20px; background: #123a32; color: var(--accent); border-radius: 9px; }
+.event-notice[role=alert] { background: #45242d; color: #ffa5a5; }
+.editor { max-width: 680px; padding-bottom: 56px; }
+.event-form, .event-form fieldset, .event-form label { display: grid; gap: 16px; min-width: 0; }
+.event-form fieldset { border: 1px solid var(--line); border-radius: 14px; margin: 0; padding: 18px 22px 22px; }
+.event-form legend, .game-name { color: var(--accent); font-weight: 650; }
+.event-form label { gap: 6px; font-size: 14px; }
+.event-form p:not(.game-name), .event-change p { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.event-form input, .event-form select { width: 100%; min-width: 0; border-radius: 9px; padding: 10px 12px; min-height: 44px;
+    border: 1px solid #364154; background: var(--panel); }
+.event-form input:focus, .event-form select:focus { border-color: var(--accent); }
+.event-pair { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; }
+.event-change { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 18px; }
+.event-change summary { color: #ffa5a5; cursor: pointer; }
+.event-change p, .event-change button { margin-top: 10px; }
+.event-change button { background: #45242d; color: #ffa5a5; }
 .filters, .event-meta, .reference, .legend { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .filters { margin-bottom: 28px; }
 .filters select { min-width: 0; }
@@ -44,5 +63,8 @@ dd { margin: 0; font-variant-numeric: tabular-nums; }
     .guide { font-size: 13px; }
 }
 @media (max-width: 510px) {
+    .event-pair { grid-template-columns: minmax(0,1fr); }
+    .event-form fieldset { padding-inline: 14px; }
+    .heading .event-actions { justify-content: space-between; width: 100%; }
     .filters select:first-of-type { flex: 1 1 100%; }
 }
