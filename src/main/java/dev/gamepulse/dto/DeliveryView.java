@@ -6,7 +6,7 @@ import java.time.format.DateTimeFormatter;
 
 public record DeliveryView(long gameId, String gameName, String title, String sourceUrl,
                            Status status, int attempts, Instant collectedAt, Instant attemptedAt,
-                           Instant sentAt, Instant nextAttemptAt) {
+                           Instant sentAt, Instant nextAttemptAt, Instant deadlineAt) {
     public enum Status {
         PENDING("발송 대기"), SENDING("발송 중"), SENT("발송 완료"), RETRY("재시도 대기"),
         FAILED("발송 실패"), UNKNOWN("결과 불명"), CANCELLED("취소");

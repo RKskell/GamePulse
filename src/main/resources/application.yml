@@ -38,6 +38,9 @@ gamepulse:
     categories: ${DISCORD_CATEGORIES:NEWS,UPDATE,MAINTENANCE,EVENT,CHARACTER}
     enabled: ${DISCORD_ENABLED:false}
     webhook-url: ${DISCORD_WEBHOOK_URL:}
+    event-reminders:
+      enabled: ${DISCORD_EVENT_REMINDERS_ENABLED:false}
+      hours: ${DISCORD_EVENT_REMINDER_HOURS:24}
   steam:
     enabled: ${STEAM_COLLECTION_ENABLED:true}
     interval: ${STEAM_COLLECTION_INTERVAL:1h}

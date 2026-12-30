@@ -3,6 +3,7 @@ package dev.gamepulse.repository;
 import dev.gamepulse.dto.Delivery;
 import dev.gamepulse.dto.DeliveryView;
 import dev.gamepulse.domain.NewsCategory;
+import dev.gamepulse.domain.GameEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -32,18 +33,21 @@ public class DeliveryRepository {
 
     public List<DeliveryView> history(Long gameId, DeliveryView.Status status, int limit, int offset) {
         String sql = """
-                SELECT g.id AS game_id, g.name, n.title, n.source_url, n.collected_at, d.attempt_count,
+                SELECT g.id AS game_id, g.name, COALESCE(n.title, e.title) AS title,
+                       COALESCE(n.source_url, e.source_url) AS source_url, d.deadline_at,
+                       COALESCE(n.collected_at, d.event_queued_at) AS collected_at, d.attempt_count,
                        d.attempted_at, d.sent_at, d.next_attempt_at,
                        CASE WHEN d.status = 'FAILED' AND d.next_attempt_at IS NOT NULL THEN 'RETRY'
                             ELSE d.status END AS display_status
                 FROM notification_deliveries d
-                JOIN news_items n ON n.id = d.news_item_id
-                JOIN games g ON g.id = n.game_id
+                LEFT JOIN news_items n ON n.id = d.news_item_id
+                LEFT JOIN game_events e ON e.game_id = d.event_game_id AND e.event_key = d.event_key
+                JOIN games g ON g.id = COALESCE(n.game_id, d.event_game_id)
                 WHERE 1 = 1
                 """;
         var args = new ArrayList<Object>();
         if (gameId != null) {
-            sql += " AND n.game_id = ?";
+            sql += " AND g.id = ?";
             args.add(gameId);
         }
         if (status == DeliveryView.Status.RETRY) {
@@ -59,7 +63,7 @@ public class DeliveryRepository {
                 new DeliveryView(rs.getLong("game_id"), rs.getString("name"), rs.getString("title"),
                         rs.getString("source_url"), DeliveryView.Status.valueOf(rs.getString("display_status")),
                         rs.getInt("attempt_count"), instant(rs, "collected_at"), instant(rs, "attempted_at"),
-                        instant(rs, "sent_at"), instant(rs, "next_attempt_at")), args.toArray());
+                        instant(rs, "sent_at"), instant(rs, "next_attempt_at"), instant(rs, "deadline_at")), args.toArray());
     }
 
     private static Instant instant(ResultSet row, String name) throws SQLException {
@@ -100,8 +104,44 @@ public class DeliveryRepository {
         jdbc.update("""
                 UPDATE notification_deliveries SET status = 'CANCELLED', next_attempt_at = NULL
                 WHERE status IN ('PENDING','FAILED') AND next_attempt_at IS NOT NULL
-                  AND news_item_id IN (SELECT id FROM news_items WHERE game_id = ?)
-                """, gameId);
+                  AND (event_game_id = ? OR news_item_id IN (SELECT id FROM news_items WHERE game_id = ?))
+                """, gameId, gameId);
+    }
+
+    public boolean limited(String destination, Instant now) {
+        return jdbc.queryForObject("""
+                SELECT COUNT(*) FROM notification_deliveries WHERE destination_key = ? AND rate_limit_until > ?
+                """, Long.class, destination, utc(now)) > 0;
+    }
+
+    public void cancelObsoleteDeadlines(String destination, Instant now) {
+        jdbc.update("""
+                UPDATE notification_deliveries d SET status = 'CANCELLED', next_attempt_at = NULL
+                WHERE d.destination_key = ? AND d.event_game_id IS NOT NULL AND d.next_attempt_at IS NOT NULL
+                  AND (d.deadline_at <= ? OR NOT EXISTS (
+                    SELECT 1 FROM game_events e JOIN favorite_games f ON f.game_id = e.game_id
+                    WHERE e.game_id = d.event_game_id AND e.event_key = d.event_key
+                      AND e.cancelled = FALSE AND e.ends_at = d.deadline_at))
+                """, destination, utc(now));
+    }
+
+    public long enqueueDeadline(GameEvent event, String destination, Instant now) {
+        jdbc.update("""
+                INSERT INTO notification_deliveries (event_game_id, event_key, deadline_at, event_queued_at,
+                                                      destination_key, status, next_attempt_at)
+                VALUES (?, ?, ?, ?, ?, 'PENDING', ?) ON DUPLICATE KEY UPDATE id = id
+                """, event.gameId(), event.eventKey(), utc(event.endsAt()), utc(now), destination, utc(now));
+        return jdbc.queryForObject("""
+                SELECT id FROM notification_deliveries
+                WHERE event_game_id = ? AND event_key = ? AND deadline_at = ? AND destination_key = ?
+                """, Long.class, event.gameId(), event.eventKey(), utc(event.endsAt()), destination);
+    }
+
+    public void cancelRetry(long id) {
+        jdbc.update("""
+                UPDATE notification_deliveries SET status = 'CANCELLED', next_attempt_at = NULL
+                WHERE id = ? AND status = 'FAILED' AND next_attempt_at IS NOT NULL
+                """, id);
     }
 
     @Transactional
@@ -134,7 +174,10 @@ public class DeliveryRepository {
             return Optional.empty();
         }
 
-        var target = candidates.getFirst();
+        return markSending(candidates.getFirst(), now);
+    }
+
+    public Optional<Delivery> markSending(Delivery target, Instant now) {
         int claimed = jdbc.update("""
                 UPDATE notification_deliveries
                 SET status = 'SENDING', attempted_at = ?, attempt_count = attempt_count + 1, next_attempt_at = NULL

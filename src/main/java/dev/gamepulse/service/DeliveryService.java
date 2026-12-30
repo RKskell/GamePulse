@@ -13,12 +13,15 @@ import java.time.Instant;
 @Service
 public class DeliveryService {
     private static final Logger log = LoggerFactory.getLogger(DeliveryService.class);
-    private static final int MAX_ATTEMPTS = 3;
+    static final int MAX_ATTEMPTS = 3;
+    private final DeadlineService deadlines;
     private final DeliveryRepository deliveries;
     private final DiscordWebhookClient discord;
     private final Clock clock;
 
-    public DeliveryService(DeliveryRepository deliveries, DiscordWebhookClient discord, Clock clock) {
+    public DeliveryService(DeliveryRepository deliveries, DiscordWebhookClient discord, Clock clock,
+                           DeadlineService deadlines) {
+        this.deadlines = deadlines;
         this.deliveries = deliveries;
         this.discord = discord;
         this.clock = clock;
@@ -26,7 +29,8 @@ public class DeliveryService {
 
     public void dispatchNext() {
         discord.destinationKey()
-                .flatMap(key -> deliveries.claim(key, clock.instant(), MAX_ATTEMPTS))
+                .flatMap(key -> deliveries.claim(key, clock.instant(), MAX_ATTEMPTS)
+                        .or(() -> deadlines.claim(key)))
                 .ifPresent(this::send);
     }
 

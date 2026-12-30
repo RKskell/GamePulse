@@ -18,6 +18,26 @@ public class EventRepository {
         this.jdbc = jdbc;
     }
 
+    public record Deadline(GameEvent event, String categories, Long deliveryId, String status,
+                           int attempts, Instant nextAttempt) {}
+
+    public List<Deadline> deadlines(Instant now, Instant until, String destination, boolean lock) {
+        String sql = """
+                SELECT e.*, g.name, p.categories, d.id AS delivery_id, d.status, d.attempt_count, d.next_attempt_at
+                FROM game_events e JOIN games g ON g.id = e.game_id
+                JOIN favorite_games f ON f.game_id = e.game_id
+                LEFT JOIN game_notification_preferences p ON p.game_id = e.game_id
+                LEFT JOIN notification_deliveries d ON d.event_game_id = e.game_id AND d.event_key = e.event_key
+                    AND d.deadline_at = e.ends_at AND d.destination_key = ?
+                WHERE e.cancelled = FALSE AND e.ends_at > ? AND e.ends_at <= ?
+                ORDER BY e.ends_at, e.game_id, e.event_key
+                """;
+        return jdbc.query(sql + (lock ? " FOR UPDATE" : ""), (rs, row) ->
+                new Deadline(read(rs, row), rs.getString("categories"), rs.getObject("delivery_id", Long.class),
+                        rs.getString("status"), rs.getInt("attempt_count"), instant(rs, "next_attempt_at")),
+                destination, utc(now), utc(until));
+    }
+
     public List<GameEvent> inMonth(YearMonth month, Long gameId) {
         LocalDate first = month.atDay(1);
         LocalDate next = month.plusMonths(1).atDay(1);

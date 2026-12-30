@@ -41,7 +41,8 @@
                 </div>
                 <h2><a th:href="${item.sourceUrl}" target="_blank" rel="noopener noreferrer" th:text="${item.title}"></a></h2>
                 <div class="meta times">
-                    <time th:datetime="${item.collectedAt}" th:text="|수집 ${item.seoul(item.collectedAt)}|"></time>
+                    <time th:if="${item.deadlineAt != null}" th:datetime="${item.deadlineAt}" th:text="|이벤트 마감 ${item.seoul(item.deadlineAt)}|"></time>
+                    <time th:datetime="${item.collectedAt}" th:text="|${item.deadlineAt == null ? '수집' : '예약'} ${item.seoul(item.collectedAt)}|"></time>
                     <time th:if="${item.sentAt != null}" th:datetime="${item.sentAt}" th:text="|발송 ${item.seoul(item.sentAt)}|"></time>
                     <time th:if="${item.sentAt == null and item.attemptedAt != null}" th:datetime="${item.attemptedAt}"
                           th:text="|마지막 시도 ${item.seoul(item.attemptedAt)}|"></time>
@@ -58,7 +59,7 @@
     </nav>
     <footer>
         <p>결과 불명은 Discord 수신 여부를 확인할 수 없는 상태입니다. 중복 방지를 위해 자동으로 다시 보내지 않습니다.</p>
-        <p>제목과 링크는 현재 공지 기준이며 발송 당시와 다를 수 있습니다.</p>
+        <p>제목과 링크는 현재 공지와 일정 기준이며 발송 당시와 다를 수 있습니다.</p>
     </footer>
 </main>
 </body>

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>마감 알림 미리보기 · GamePulse</title>
+    <link rel="stylesheet" href="/feed.css">
+    <link rel="stylesheet" href="/notifications.css">
+</head>
+<body>
+<header th:replace="~{fragments :: header('notifications')}"></header>
+<main class="wrap">
+    <div class="heading">
+        <h1>마감 알림 미리보기</h1>
+        <a class="more" href="/settings/notifications">알림 설정 →</a>
+    </div>
+    <section class="channel" aria-label="마감 알림 설정">
+        <strong th:classappend="${preview.enabled ? 'active' : ''}"
+                th:text="${preview.enabled ? '마감 자동 발송 켜짐' : '마감 자동 발송 꺼짐'}"></strong>
+        <p th:text="|현재 설정은 종료 ${preview.configuredHours}시간 전입니다. 미리보기는 설정을 바꾸거나 메시지를 보내지 않습니다.|"></p>
+    </section>
+    <form class="picker" method="get" action="/settings/notifications/deadlines">
+        <label for="hours">종료까지 남은 시간 기준 (1~168시간)</label>
+        <input type="number" min="1" max="168" required name="hours" id="hours" th:value="${preview.hours}">
+        <button type="submit">미리보기</button>
+        <a class="more" th:if="${preview.hours != preview.configuredHours}" href="/settings/notifications/deadlines">설정값으로 보기</a>
+    </form>
+    <p class="hint">종료 시각이 확정된 관심 게임 일정 중 30일 안에 끝나는 일정을 보여 줍니다. 취소된 일정은 제외합니다.
+        진행 중이고 ‘이벤트’ 분류를 선택한 게임만 발송 대상입니다.</p>
+    <div class="caption">
+        <span th:text="|종료 ${preview.hours}시간 이내 · 발송 대상 ${preview.eligibleCount}건 · 한국 시간 (KST)|"></span>
+        <a href="/settings/notifications/history">발송 결과</a>
+    </div>
+    <p class="empty" th:if="${preview.items.isEmpty()}">30일 안에 마감하는 관심 게임 일정이 없습니다.
+        <a href="/games">관심 게임 추가</a> · <a href="/events">일정 확인</a></p>
+    <ul>
+        <li class="delivery deadline" th:each="item : ${preview.items}">
+            <span class="badge" th:attr="data-state=${item.eligible ? 'READY' : 'WAIT'}" th:text="${item.reason}"></span>
+            <div class="copy">
+                <div class="meta">
+                    <a th:href="@{/settings/notifications(gameId=${item.event.gameId})}" th:text="${item.event.gameName}"></a>
+                </div>
+                <h2><a th:href="${item.event.sourceUrl}" target="_blank" rel="noopener noreferrer" th:text="${item.message}"></a></h2>
+            </div>
+        </li>
+    </ul>
+    <footer th:unless="${preview.enabled}">Discord 연결이 꺼져 있으면 이전 발송 이력을 대조할 수 없습니다. 발송 결과에서 기존 기록을 확인하세요.</footer>
+</main>
+</body>
+</html>

@@ -35,6 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.datasource.username=${GAMEPULSE_TEST_DB_USERNAME:sa}",
         "spring.datasource.password=${GAMEPULSE_TEST_DB_PASSWORD:}",
         "gamepulse.steam.enabled=false", "gamepulse.discord.enabled=false",
+        "gamepulse.discord.event-reminders.enabled=false", "gamepulse.discord.event-reminders.hours=24",
         "gamepulse.discord.categories=UPDATE"
 })
 @AutoConfigureMockMvc
@@ -63,6 +64,19 @@ class NotificationSettingsIntegrationTest {
         cs = feed.games("Counter").getFirst().id();
         dota = feed.games("Dota").getFirst().id();
         endfield = feed.games("엔드필드").getFirst().id();
+    }
+
+    @Test
+    void deadlineRequiresSeparateOptInEvenWithConnectedDestination() throws Exception {
+        when(clock.instant()).thenReturn(Instant.parse("2027-01-06T19:00:00Z"));
+        favorites.setFavorite(endfield, true);
+        preferences.save(endfield, Set.of(EVENT));
+        mvc.perform(get("/api/notifications/deadlines")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.enabled").value(false))
+                .andExpect(jsonPath("$.eligibleCount").value(2));
+        sender.dispatchNext();
+        verify(discord, never()).send(any(), any(), any());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM notification_deliveries", Integer.class)).isZero();
     }
 
     private Announcement article(int id, String title) {

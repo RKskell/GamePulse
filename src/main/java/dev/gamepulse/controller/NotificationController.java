@@ -4,6 +4,7 @@ import dev.gamepulse.domain.NewsCategory;
 import dev.gamepulse.dto.DeliveryView;
 import dev.gamepulse.dto.GameView;
 import dev.gamepulse.service.DeliveryHistoryService;
+import dev.gamepulse.service.DeadlineService;
 import dev.gamepulse.service.FavoriteService;
 import dev.gamepulse.service.FeedService;
 import dev.gamepulse.service.NotificationPreferences;
@@ -29,10 +30,13 @@ public class NotificationController {
     private final FavoriteService favorites;
     private final NotificationPreferences preferences;
     private final DeliveryHistoryService deliveries;
+    private final DeadlineService deadlines;
     private final boolean enabled;
 
     public NotificationController(FeedService feed, FavoriteService favorites, NotificationPreferences preferences,
-                                  DeliveryHistoryService deliveries, @Value("${gamepulse.discord.enabled}") boolean enabled) {
+                                  DeliveryHistoryService deliveries, DeadlineService deadlines,
+                                  @Value("${gamepulse.discord.enabled}") boolean enabled) {
+        this.deadlines = deadlines;
         this.feed = feed;
         this.favorites = favorites;
         this.preferences = preferences;
@@ -77,6 +81,18 @@ public class NotificationController {
         }
         redirect.addAttribute("gameId", gameId);
         return "redirect:/settings/notifications";
+    }
+
+    @GetMapping("/settings/notifications/deadlines")
+    public String deadlines(@RequestParam(required = false) @Min(1) @Max(168) Integer hours, Model model) {
+        model.addAttribute("preview", deadlines.preview(hours));
+        return "deadlines";
+    }
+
+    @GetMapping("/api/notifications/deadlines")
+    @ResponseBody
+    public DeadlineService.Preview preview(@RequestParam(required = false) @Min(1) @Max(168) Integer hours) {
+        return deadlines.preview(hours);
     }
 
     @GetMapping("/settings/notifications/history")

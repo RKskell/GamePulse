@@ -18,6 +18,7 @@
 | DELETE | `/api/favorites/{gameId}` | — | 204 · 관심 해제 |
 | GET | `/api/health` | — | 200 · DB 조회 및 알림 집계 |
 | GET | `/api/collections` | — | 200 · 게임과 입력별 최근 공지 수집 결과 |
+| GET | `/api/notifications/deadlines` | `hours` | 200 · 관심 게임의 마감 알림 대상과 사유 |
 | GET | `/api/notifications/deliveries` | `gameId`, `status`, `page`, `size` | 200 · 발송 결과와 다음 페이지 여부 |
 
 - ID는 양의 정수다. `q`는 최대 100자이며 양쪽 공백을 제거하고 대소문자를 구분하지 않는다. 게임 목록에서는 이름, 공지 목록에서는 제목에 포함된 문자열을 찾는다.
@@ -156,6 +157,14 @@ YouTube Data API로 조회한 영상은 게시 시각 내림차순, 직접 선�
 - `addedCount`는 마지막 작업에서 새로 저장한 공지 수다. 중복만 있으면 0이고 작업 실패나 기록 부재 시 `null`이다. 설정을 끄더라도 이전 결과는 보존한다.
 - `recoveryPending`은 Steam에서 확인할 이전 구간이 DB에 남아 있는지 나타낸다. 마지막 시도가 `SUCCESS`여도 값이 `true`라면 추가 복구가 필요하다. 다른 출처에서는 `false`다.
 
+## 이벤트 마감 알림 미리보기
+
+`GET /api/notifications/deadlines?hours=24`는 조회 시점부터 30일 이내에 끝나는 관심 게임 일정을 마감순으로 보여 준다. 취소된 일정과 종료 시각 미확정 일정은 제외한다. `hours`는 1~168 사이의 정수이며 범위를 벗어나면 400이다. 생략하면 서버 설정을 사용한다. 조회로 설정이나 발송 기록이 바뀌지 않는다.
+
+- `asOf`는 판단 시각(UTC), `configuredHours`는 서버 설정, `hours`는 이번 조회 기준이다.
+- `enabled`는 마감 자동 발송 활성 여부다. 꺼져 있어도 조건을 만족하는 `eligibleCount`를 보여 준다. Discord 자체가 꺼져 있으면 대상별 기존 발송 기록과 요청 제한을 대조할 수 없다.
+- `items`의 각 항목은 일정 `event`, 한국 시간으로 종료 시각을 표시한 문구 `message`, 발송 대상 여부 `eligible`, 판단 사유 `reason`을 제공한다. 실제 발송 시점에 조건을 다시 검사한다.
+
 ## Discord 발송 결과
 
 `GET /api/notifications/deliveries?status=RETRY&page=0&size=20`은 재시도 대기 건을 최근 예약순으로 조회한다. 게임 번호를 생략하면 모든 게임의 이력이 대상이다. 페이지 번호는 0부터 1,000,000까지이고 크기는 1~100이며 기본 20건이다.
@@ -179,7 +188,7 @@ YouTube Data API로 조회한 영상은 게시 시각 내림차순, 직접 선�
 | `UNKNOWN` | 결과 불명. 자동 재발송하지 않는다. |
 | `CANCELLED` | 관심 해제 등으로 대기 예약 취소 |
 
-공지의 현재 제목과 링크를 반환한다. 개별 시도별 로그는 제공하지 않는다. Webhook 주소와 대상 키, 내부 오류 문자열은 응답에 포함하지 않는다.
+공지와 일정의 현재 제목과 링크를 반환한다. 마감 알림은 `deadlineAt`에 예약 당시 종료 시각을, `collectedAt`에 최초 예약 시각을 담는다. 일반 공지의 `deadlineAt`은 null이다. 개별 시도별 로그는 제공하지 않는다. Webhook 주소와 대상 키, 내부 오류 문자열은 응답에 포함하지 않는다.
 
 ## 오류
 

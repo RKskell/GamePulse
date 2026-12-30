@@ -38,6 +38,11 @@ public class NotificationPreferences {
         return new Selection(custom.isEmpty(), custom.orElse(defaults));
     }
 
+    public boolean allowsEvent(String categories) {
+        if (categories == null) return defaults.contains(NewsCategory.EVENT);
+        return !categories.isEmpty() && NewsCategory.decode(categories).contains(NewsCategory.EVENT);
+    }
+
     public String defaultLabels() {
         if (defaults.isEmpty()) return "새 알림 끄기";
         return defaults.stream().sorted().map(NewsCategory::label).collect(Collectors.joining(" · "));
