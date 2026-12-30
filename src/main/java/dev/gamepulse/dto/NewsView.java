@@ -3,6 +3,7 @@ package dev.gamepulse.dto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import dev.gamepulse.domain.NewsCategory;
+import dev.gamepulse.domain.SourceCheck;
 
 import java.time.Instant;
 import java.time.ZoneId;
@@ -12,7 +13,8 @@ import java.util.List;
 
 public record NewsView(long id, long gameId, String gameName, Long steamAppId, String source, String externalId,
                        String title, String sourceUrl, Instant publishedAt, Instant collectedAt,
-                       @JsonIgnore String officialTopics, Instant revisedAt, int revisionCount, String previousTitle) {
+                       @JsonIgnore String officialTopics, Instant revisedAt, int revisionCount, String previousTitle,
+                       SourceCheck sourceCheck, Instant sourceCheckedAt) {
     private static final DateTimeFormatter SEOUL_TIME = DateTimeFormatter
             .ofPattern("yyyy.MM.dd HH:mm", Locale.KOREA).withZone(ZoneId.of("Asia/Seoul"));
 
@@ -41,5 +43,9 @@ public record NewsView(long id, long gameId, String gameName, Long steamAppId, S
 
     public String revisedInSeoul() {
         return revisedAt == null ? null : SEOUL_TIME.format(revisedAt);
+    }
+
+    public String checkedInSeoul() {
+        return sourceCheckedAt == null ? null : SEOUL_TIME.format(sourceCheckedAt);
     }
 }

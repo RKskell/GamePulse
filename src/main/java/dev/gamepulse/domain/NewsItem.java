@@ -2,6 +2,8 @@ package dev.gamepulse.domain;
 
 import jakarta.persistence.*;
 import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -28,6 +30,10 @@ public class NewsItem {
     private Instant revisedAt;
     private int revisionCount;
     private String previousTitle;
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
+    private SourceCheck sourceCheck;
+    private Instant sourceCheckedAt;
     private boolean alertsManaged;
 
     protected NewsItem() {}
@@ -44,6 +50,10 @@ public class NewsItem {
         if (!titleChanged && sourceUrl.equals(nextUrl) && sameTopics(nextTopics)) return;
 
         previousTitle = titleChanged ? title : null;
+        if (!sourceUrl.equals(nextUrl)) {
+            sourceCheck = null;
+            sourceCheckedAt = null;
+        }
         title = nextTitle;
         sourceUrl = nextUrl;
         officialTopics = nextTopics;

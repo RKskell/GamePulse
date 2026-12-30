@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${title + ' · GamePulse'}"></title>
     <link rel="stylesheet" href="/feed.css">
+    <script th:if="${news != null}" src="/source-check.js" defer></script>
 </head>
 <body>
 <header th:replace="~{fragments :: header(${section})}"></header>
@@ -143,6 +144,30 @@
                             <p class="revision" th:unless="${item.previousTitle != null}"
                                th:text="|수정 감지 ${item.revisionCount}회 · ${item.revisedInSeoul()} · 링크 또는 분류 변경|"></p>
                         </th:block>
+                        <details class="source-check" th:if="${item.source == 'STEAM' or item.source == 'ENDFIELD_KR'}">
+                            <summary>
+                                <span th:if="${item.sourceCheck == null}">원문 상태 기록</span>
+                                <th:block th:if="${item.sourceCheck != null}">
+                                    <strong th:classappend="${item.sourceCheck.name() == 'VISIBLE' ? 'visible' : ''}"
+                                            th:text="${item.sourceCheck.label()}"></strong>
+                                    <span> · 직접 확인 </span>
+                                    <time th:datetime="${item.sourceCheckedAt}" th:text="${item.checkedInSeoul()}"></time>
+                                </th:block>
+                            </summary>
+                            <p><a class="more" th:href="${item.sourceUrl}" target="_blank" rel="noopener noreferrer">원문 열기 ↗</a>
+                                직접 본 결과를 기록하세요. 삭제 안내가 명시된 경우에만 ‘삭제 안내 표시’를 선택하세요.</p>
+                            <form method="post" th:action="@{/api/news/{id}/source-check(id=${item.id})}">
+                                <input type="hidden" name="revision" th:value="${item.revisionCount}">
+                                <select name="check" required th:aria-label="|${item.title} 원문 확인 결과|">
+                                    <option value="">확인 결과 선택</option>
+                                    <option th:each="state : ${T(dev.gamepulse.domain.SourceCheck).values()}"
+                                            th:value="${state.name()}" th:text="${state.label()}"></option>
+                                </select>
+                                <button type="submit">저장</button>
+                                <button type="submit" class="clear-check" formnovalidate th:if="${item.sourceCheck != null}">기록 지우기</button>
+                                <span role="status"></span>
+                            </form>
+                        </details>
                     </div>
                 </li>
             </ul>

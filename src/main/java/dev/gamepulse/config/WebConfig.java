@@ -12,5 +12,6 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addMapping("/settings/notifications/*").allowedOrigins();
         registry.addMapping("/games/*/favorite").allowedOrigins();
         registry.addMapping("/api/favorites/*").allowedOrigins();
+        registry.addMapping("/api/news/*/source-check").allowedOrigins().allowedMethods("POST", "DELETE");
     }
 }

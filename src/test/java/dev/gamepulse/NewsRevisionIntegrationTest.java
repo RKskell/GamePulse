@@ -30,6 +30,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest(properties = {
@@ -78,6 +80,74 @@ class NewsRevisionIntegrationTest {
 
     private int deliveries() {
         return db.queryForObject("SELECT COUNT(*) FROM notification_deliveries", Integer.class);
+    }
+
+    @Test
+    void manualObservationSurvivesMissingEntryWithoutChangingDeliveryOrRevision() throws Exception {
+        long game = feed.games("엔드필드").getFirst().id();
+        favorites.setFavorite(game, true);
+        batches.storeEndfield("LOCAL", List.of());
+        var item = new Announcement("0740", "이벤트", EndfieldFeed.HOME + "/0740", FIRST, List.of(EVENT));
+        batches.storeEndfield("LOCAL", List.of(item));
+        var news = read(game);
+        assertThat(deliveries()).isOne();
+        String path = "/api/news/" + news.id() + "/source-check?revision=0";
+        when(clock.instant()).thenReturn(CHANGE);
+        mvc.perform(post(path).param("check", "UNREACHABLE").header("Origin", "http://localhost"))
+                .andExpect(status().isNoContent());
+        batches.storeEndfield("LOCAL", List.of());
+        mvc.perform(get("/api/games/{id}/news", game))
+                .andExpect(jsonPath("$[0].sourceCheck").value("UNREACHABLE"))
+                .andExpect(jsonPath("$[0].sourceCheckedAt").value(CHANGE.toString()))
+                .andExpect(jsonPath("$[0].revisionCount").value(0));
+        mvc.perform(get("/favorites")).andExpect(content().string(containsString("연결 실패")))
+                .andExpect(content().string(containsString("2026.12.29 10:00")))
+                .andExpect(content().string(containsString(item.url())));
+        mvc.perform(post(path).param("check", "REMOVAL_NOTICE")).andExpect(status().isNoContent());
+        batches.storeEndfield("LOCAL", List.of(item));
+        mvc.perform(get("/api/news")).andExpect(jsonPath("$[0].sourceCheck").value("REMOVAL_NOTICE"));
+        mvc.perform(post(path).param("check", "VISIBLE")).andExpect(status().isNoContent());
+        mvc.perform(get("/games/{id}", game)).andExpect(content().string(containsString("원문 열림")));
+        mvc.perform(delete(path)).andExpect(status().isNoContent());
+        assertThat(read(game)).isEqualTo(news);
+        assertThat(deliveries()).isOne();
+        verify(discord, never()).send(any(), any(), any());
+    }
+
+    @Test
+    void linkChangeInvalidatesObservationAndRejectsOldForm() throws Exception {
+        batches.storeSteam(gameId, List.of(ORIGINAL));
+        long id = read(gameId).id();
+        String path = "/api/news/" + id + "/source-check";
+        mvc.perform(post(path).param("revision", "0").param("check", "NOT_FOUND"))
+                .andExpect(status().isNoContent());
+        batches.storeSteam(gameId, List.of(new Announcement("100", "새 제목", ORIGINAL.url(), FIRST)));
+        assertThat(read(gameId).sourceCheck().name()).isEqualTo("NOT_FOUND");
+        batches.storeSteam(gameId, List.of(EDIT));
+        var changed = read(gameId);
+        assertThat(changed.sourceCheck()).isNull();
+        assertThat(changed.sourceCheckedAt()).isNull();
+        mvc.perform(post(path).param("revision", "0").param("check", "VISIBLE"))
+                .andExpect(status().isConflict());
+        mvc.perform(post(path).param("revision", "2").param("check", "RESTRICTED"))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete(path).param("revision", "1")).andExpect(status().isConflict());
+        mvc.perform(delete(path).param("revision", "2").header("Origin", "https://example.org"))
+                .andExpect(status().isForbidden());
+        assertThat(read(gameId).sourceCheck().name()).isEqualTo("RESTRICTED");
+    }
+
+    @Test
+    void invalidRequestsAndAppStoreRowsCannotBeMarked() throws Exception {
+        long game = feed.games("원신").getFirst().id();
+        batches.storeAppStoreRelease(game, ORIGINAL);
+        String path = "/api/news/" + read(game).id() + "/source-check?revision=0";
+        mvc.perform(post(path).param("check", "DELETED")).andExpect(status().isBadRequest());
+        mvc.perform(post(path).param("check", "VISIBLE").header("Origin", "https://example.org"))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path).param("check", "VISIBLE")).andExpect(status().isConflict());
+        mvc.perform(get("/")).andExpect(content().string(not(containsString("원문 상태 기록"))));
+        assertThat(read(game).sourceCheck()).isNull();
     }
 
     @Test

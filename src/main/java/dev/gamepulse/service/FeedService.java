@@ -1,6 +1,7 @@
 package dev.gamepulse.service;
 
 import dev.gamepulse.domain.NewsCategory;
+import dev.gamepulse.domain.SourceCheck;
 
 import dev.gamepulse.dto.GameView;
 import dev.gamepulse.dto.NewsView;
@@ -11,6 +12,7 @@ import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.util.List;
 
 @Service
@@ -18,10 +20,17 @@ import java.util.List;
 public class FeedService {
     private final GameRepository games;
     private final NewsRepository news;
+    private final Clock clock;
 
-    public FeedService(GameRepository games, NewsRepository news) {
+    public FeedService(GameRepository games, NewsRepository news, Clock clock) {
         this.games = games;
         this.news = news;
+        this.clock = clock;
+    }
+
+    @Transactional
+    public boolean recordSourceCheck(long id, int revision, SourceCheck check) {
+        return news.recordSourceCheck(id, revision, check, check == null ? null : clock.instant()) == 1;
     }
 
     public List<GameView> games() {

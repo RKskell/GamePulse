@@ -84,6 +84,16 @@ h2 { font-size: 17px; margin-top: 5px; font-weight: 600; }
 .source:hover .link { color: inherit; }
 .revision { margin-top: 8px; color: #ffce85; font-size: 13px; }
 .revision summary { width: fit-content; cursor: pointer; }
+.source-check { margin-top: 8px; font-size: 13px; color: var(--muted); line-height: 1.6; }
+.source-check summary { cursor: pointer; width: fit-content; }
+.source-check summary:hover, .source-check strong.visible { color: var(--accent); }
+.source-check strong, .source-check [role="status"] { color: #ffce85; }
+.source-check p { margin: 8px 0; }
+.source-check .more { margin-right: 6px; }
+.source-check form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.source-check select, .source-check button { font-size: 13px; min-height: 36px; padding: 0 10px; }
+.source-check select { color: white; }
+.source-check .clear-check { background: transparent; color: var(--muted); }
 .revision .compare { margin-left: 6px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
 .revision p { margin-top: 7px; padding-left: 10px; border-left: 2px solid var(--line); color: var(--muted); overflow-wrap: anywhere; }
 .toggle { background: var(--panel); color: #d1dce9; font-size: 14px; min-height: 39px; padding: 0 12px; gap: 7px; }

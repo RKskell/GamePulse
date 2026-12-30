@@ -7,6 +7,8 @@
 | GET | `/api/games` | `q` | 200 · 이름순 게임 배열 |
 | GET | `/api/games/{id}` | — | 200 · 게임 한 건 |
 | GET | `/api/news` | `q`, `gameId`, `favoritesOnly`, `officialTopic`, `page`, `size` | 200 · 공지 배열 |
+| POST | `/api/news/{id}/source-check` | `revision`, `check` | 204 · 직접 확인 결과 저장 |
+| DELETE | `/api/news/{id}/source-check` | `revision` | 204 · 직접 확인 결과 초기화 |
 | GET | `/api/trailers` | `q`, `gameId`, `favoritesOnly` | 200 · 트레일러 배열 |
 | GET | `/api/games/{id}/news` | `q`, `officialTopic`, `page`, `size` | 200 · 해당 게임 공지 배열 |
 | GET | `/api/games/{id}/ios-versions` | — | 200 · 한국 iOS 자동 수집 기록과 수동 확인 자료 |
@@ -38,7 +40,8 @@
   "source": "STEAM", "category": "UPDATE", "categories": ["UPDATE"], "externalId": "123456789",
   "title": "Update", "sourceUrl": "https://example.org/update",
   "publishedAt": "2026-01-01T00:00:00Z", "collectedAt": "2026-01-01T00:10:00Z",
-  "revisedAt": "2026-01-01T01:10:00Z", "revisionCount": 1, "previousTitle": "Update preview"
+  "revisedAt": "2026-01-01T01:10:00Z", "revisionCount": 1, "previousTitle": "Update preview",
+  "sourceCheck": "VISIBLE", "sourceCheckedAt": "2026-01-01T02:00:00Z"
 }]
 ```
 
@@ -51,6 +54,22 @@
 - `revisionCount`는 변경을 감지한 횟수다. 한 번에 여러 필드가 바뀌어도 1만 증가한다. 초기값은 0이다.
 - `revisedAt`은 GamePulse가 마지막 변경을 확인한 UTC 시각이다. 변경을 확인한 적이 없으면 `null`이다. 공급자가 글을 편집한 실제 시각과 다를 수 있다.
 - `previousTitle`은 마지막 변경에서 제목이 달라진 경우에만 직전 제목을 담는다. 그 밖에는 `null`이다. 수정은 `/api/collections`의 `addedCount`에 포함하지 않는다.
+
+### 직접 확인한 원문 상태
+
+Steam과 엔드필드 공식 공지의 최신 수동 확인 결과다. `sourceCheckedAt`은 서버에서 결과를 저장한 UTC 시각이다. 미확인, 기록 초기화, 원문 URL 변경, App Store 버전 항목에서는 두 필드 모두 `null`이다. 조회는 외부 요청을 보내지 않는다.
+
+| check | 원문에서 확인한 내용 |
+| --- | --- |
+| VISIBLE | 글을 열 수 있음 |
+| REMOVAL_NOTICE | 게시자가 삭제 안내를 명시함 |
+| NOT_FOUND | 페이지를 찾을 수 없음 |
+| RESTRICTED | 로그인 등 접근 제한 |
+| UNREACHABLE | 연결 실패 |
+
+예를 들어 위 공지의 직접 확인 결과는 `POST /api/news/42/source-check?revision=1&check=VISIBLE`로 저장하고 `DELETE /api/news/42/source-check?revision=1`로 지운다. 공지와 알림 이력은 보존한다. `revision`에는 화면을 열었을 때 받은 `revisionCount`를 전달한다. 같은 공지 버전에서는 마지막으로 저장한 결과가 남는다.
+
+잘못된 값이나 필수 값 누락은 400, 다른 출처에서의 브라우저 쓰기는 403, 해당 버전으로 저장 가능한 공지가 없으면 409로 응답한다. 409일 때는 공지 ID와 출처를 확인하고 새로 조회한 원문을 다시 확인한다.
 
 ### iOS 버전 기록
 

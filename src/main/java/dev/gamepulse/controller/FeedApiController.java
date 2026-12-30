@@ -1,6 +1,7 @@
 package dev.gamepulse.controller;
 
 import dev.gamepulse.domain.NewsCategory;
+import dev.gamepulse.domain.SourceCheck;
 
 import dev.gamepulse.dto.GameView;
 import dev.gamepulse.dto.NewsView;
@@ -12,6 +13,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -52,6 +54,21 @@ public class FeedApiController {
                                @RequestParam(defaultValue = "0") @Min(0) @Max(1000000) int page,
                                @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return feed.search(gameId, q, favoritesOnly, page, size, officialTopic).getContent();
+    }
+
+    @PostMapping("/news/{id}/source-check")
+    public ResponseEntity<Void> record(@PathVariable @Positive long id, @RequestParam @Min(0) int revision,
+                                       @RequestParam SourceCheck check) {
+        return result(feed.recordSourceCheck(id, revision, check));
+    }
+
+    @DeleteMapping("/news/{id}/source-check")
+    public ResponseEntity<Void> clear(@PathVariable @Positive long id, @RequestParam @Min(0) int revision) {
+        return result(feed.recordSourceCheck(id, revision, null));
+    }
+
+    private ResponseEntity<Void> result(boolean updated) {
+        return updated ? ResponseEntity.noContent().build() : ResponseEntity.status(HttpStatus.CONFLICT).build();
     }
 
     @GetMapping("/games/{id}/news")
