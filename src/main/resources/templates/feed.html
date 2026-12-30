@@ -30,6 +30,7 @@
 
     <div class="game-links" th:if="${section == 'detail'}">
         <a th:href="@{/trailers(gameId=${game.id})}">▶ 트레일러 보기</a>
+        <a th:href="@{/events(gameId=${game.id})}">이벤트 캘린더</a>
         <a th:href="@{/settings/notifications(gameId=${game.id})}">알림 설정</a>
         <a th:if="${game.officialNewsUrl != null}" th:href="${game.officialNewsUrl}" target="_blank" rel="noopener noreferrer">공식 공지 · 이벤트 ↗</a>
     </div>

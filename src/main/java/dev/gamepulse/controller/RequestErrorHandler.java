@@ -1,6 +1,7 @@
 package dev.gamepulse.controller;
 
 import dev.gamepulse.service.GameNotFoundException;
+import dev.gamepulse.service.EventCalendarService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
@@ -29,6 +30,11 @@ public class RequestErrorHandler {
     public Object unavailable(Exception exception, HttpServletRequest request) {
         log.warn("Database unavailable ({})", exception.getClass().getSimpleName());
         return error(request, HttpStatus.SERVICE_UNAVAILABLE, "데이터베이스를 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+    }
+
+    @ExceptionHandler(EventCalendarService.InvalidDate.class)
+    public Object invalidDate(HttpServletRequest request) {
+        return error(request, HttpStatus.BAD_REQUEST, "달력의 연월(YYYY-MM)과 날짜를 확인해 주세요.");
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

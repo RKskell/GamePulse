@@ -19,6 +19,7 @@ flowchart LR
     EC --> EF["로컬 RSS·Atom / Google 알리미 피드"]
     EC --> N
     W --> T["TrailerService"]
+    W --> ECAL["EventCalendarService"] --> ER["EventRepository"] --> DB
     T --> DB
     Y["TrailerScheduler"] --> T
     T --> YT["YouTube Data API · 선택"]
@@ -67,6 +68,14 @@ stateDiagram-v2
 - 수집 범위 안에 다시 등장한 공지만 비교한다. 본문만 바뀐 경우나 공급자가 삭제한 글은 감지할 수 없다.
 - Steam과 엔드필드의 원문 상태는 사용자가 [피드](../src/main/resources/templates/feed.html)에서 직접 확인해 남긴다. 검색 결과에서 빠지거나 일시적으로 연결에 실패한 경우에도 삭제로 판단하지 않는다. 서버는 상태 확인용 외부 요청을 보내지 않는다.
 - [저장소](../src/main/java/dev/gamepulse/repository/NewsRepository.java)는 공지 ID, 출처, 수정 횟수를 조건으로 확인 결과와 시각만 갱신한다. 수집 중 기존 공지 행을 잠가 주소 변경과 수동 기록이 엇갈리지 않게 한다. [공지](../src/main/java/dev/gamepulse/domain/NewsItem.java)의 URL이 바뀌면 이전 주소의 결과를 초기화한다. 발송 예약과 이력에는 영향을 주지 않는다.
+
+## 이벤트 캘린더
+
+[화면과 API](../src/main/java/dev/gamepulse/controller/EventController.java)는 [같은 서비스](../src/main/java/dev/gamepulse/service/EventCalendarService.java)를 사용한다. 요청마다 Clock에서 현재 시각을 한 번 읽는다. [저장소](../src/main/java/dev/gamepulse/repository/EventRepository.java)는 한국 시간의 월 시작과 다음 달 시작을 UTC로 바꿔 그 구간과 겹치는 일정을 찾는다. 월을 넘어가는 일정도 한 행으로 관리한다.
+
+[일정](../src/main/java/dev/gamepulse/domain/GameEvent.java)의 시작 시각은 포함하고 종료 시각은 제외한다. 자정 종료라면 전날까지 표시한다. 조건부 종료 일정은 무기한 진행 중으로 추정하지 않는다. 취소가 확인된 경우에는 취소 상태가 우선한다. 날짜별 건수는 게임과 상태 조건을 적용한 뒤 계산한다.
+
+일정은 공식 공지에서 직접 확인한 일부 자료다. 새 공지 수집이나 Discord 발송과 분리했다. 추가·변경·취소는 공식 근거 확인 후 새 마이그레이션으로 반영한다. 이미 적용한 마이그레이션은 수정하지 않는다.
 
 ## 한국 iOS 버전 기록
 

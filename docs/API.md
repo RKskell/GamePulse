@@ -6,6 +6,7 @@
 | --- | --- | --- | --- |
 | GET | `/api/games` | `q` | 200 · 이름순 게임 배열 |
 | GET | `/api/games/{id}` | — | 200 · 게임 한 건 |
+| GET | `/api/events` | `month`, `day`, `gameId`, `state` | 200 · 해당 기간과 겹치는 일정 배열 |
 | GET | `/api/news` | `q`, `gameId`, `favoritesOnly`, `officialTopic`, `page`, `size` | 200 · 공지 배열 |
 | POST | `/api/news/{id}/source-check` | `revision`, `check` | 204 · 직접 확인 결과 저장 |
 | DELETE | `/api/news/{id}/source-check` | `revision` | 204 · 직접 확인 결과 초기화 |
@@ -70,6 +71,27 @@ Steam과 엔드필드 공식 공지의 최신 수동 확인 결과다. `sourceCh
 예를 들어 위 공지의 직접 확인 결과는 `POST /api/news/42/source-check?revision=1&check=VISIBLE`로 저장하고 `DELETE /api/news/42/source-check?revision=1`로 지운다. 공지와 알림 이력은 보존한다. `revision`에는 화면을 열었을 때 받은 `revisionCount`를 전달한다. 같은 공지 버전에서는 마지막으로 저장한 결과가 남는다.
 
 잘못된 값이나 필수 값 누락은 400, 다른 출처에서의 브라우저 쓰기는 403, 해당 버전으로 저장 가능한 공지가 없으면 409로 응답한다. 409일 때는 공지 ID와 출처를 확인하고 새로 조회한 원문을 다시 확인한다.
+
+### 이벤트 캘린더
+
+`GET /api/events?month=2027-01&day=1`은 1월 1일과 겹치는 일정을 반환한다. `month`는 1900-01부터 9998-12까지이며 생략 시 한국 시간으로 이번 달이다. `day`를 생략하면 한 달 전체를 조회한다. 존재하지 않는 날짜, 잘못된 형식이나 상태는 400, 없는 게임은 404다.
+
+2026년 12월 30일에 조회한 일정 한 건의 예시다.
+
+```json
+{
+  "gameId": 6, "gameName": "명일방주: 엔드필드", "eventKey": "supply-2",
+  "title": "이성 보급 · 2차", "state": "UPCOMING",
+  "sourceUrl": "https://endfield.gryphline.com/ko-kr/news/0740",
+  "noticeDate": "2026-11-25", "serverOffset": "+08:00",
+  "startsAt": "2026-12-30T20:00:00Z", "startsOn": null,
+  "endsAt": "2027-01-06T20:00:00Z", "endNote": null
+}
+```
+
+- `noticeDate`는 원문 공지 날짜다. 일정에는 정확한 시작·종료 시각을 UTC로 담는다. 시작 날짜만 공개되면 `startsOn`에 해당 서버 날짜를 넣고, 종료 조건만 공개되면 `endNote`에 기록한다. 이때 대응하는 시각은 null이다.
+- `state`는 조회 순간의 진행 상태다. 선택한 날짜는 일정과 겹치는지 판단할 때 쓴다. 결과는 진행 중(ONGOING), 예정(UPCOMING), 시간 확인 필요(UNCERTAIN), 종료(ENDED), 취소(CANCELLED) 순이며 같은 상태에서는 시작일 순이다.
+- 시작 시각을 모르면 서버 시작일 당일은 UNCERTAIN이다. 종료 조건만 있는 일정은 시작일에만 표시하고 시작 후 종료 확인 전까지 UNCERTAIN으로 둔다. 정확한 종료 시각은 진행 기간에서 제외한다.
 
 ### iOS 버전 기록
 

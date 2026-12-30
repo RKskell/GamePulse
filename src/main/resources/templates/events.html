@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>이벤트 캘린더 · GamePulse</title>
+    <link rel="stylesheet" href="/feed.css">
+    <link rel="stylesheet" href="/events.css">
+</head>
+<body>
+<header th:replace="~{fragments :: header('events')}"></header>
+<main class="wrap">
+    <div class="heading">
+        <h1>이벤트 캘린더</h1>
+        <a class="more" href="/events">이번 달 전체 보기</a>
+    </div>
+    <form class="filters" method="get" action="/events">
+        <input type="hidden" name="month" th:value="${month}">
+        <input th:if="${calendar.day != null}" type="hidden" name="day" th:value="${calendar.day}">
+        <select name="gameId" aria-label="게임 선택">
+            <option value="">전체 게임</option>
+            <option th:each="game : ${games}" th:value="${game.id}" th:selected="${game.id == gameId}" th:text="${game.name}"></option>
+        </select>
+        <select name="state" aria-label="현재 진행 상태">
+            <option value="">모든 상태</option>
+            <option th:each="s : ${states}" th:value="${s}" th:selected="${s == state}" th:text="${s.label()}"></option>
+        </select>
+        <button type="submit">조회</button>
+    </form>
+    <div class="schedule">
+        <aside>
+            <section class="month" aria-label="월별 일정">
+                <nav aria-label="월 이동">
+                    <a aria-label="이전 달" th:if="${month.toString() != '1900-01'}"
+                       th:href="@{/events(month=${month.minusMonths(1)},gameId=${gameId},state=${state})}">‹</a>
+                    <h2 th:text="|${month.year}년 ${month.monthValue}월|"></h2>
+                    <a aria-label="다음 달" th:if="${month.toString() != '9998-12'}"
+                       th:href="@{/events(month=${month.plusMonths(1)},gameId=${gameId},state=${state})}">›</a>
+                </nav>
+                <div class="days">
+                    <span th:each="weekday : ${#strings.arraySplit('월,화,수,목,금,토,일', ',')}" th:text="${weekday}"></span>
+                    <a th:each="d : ${calendar.days}"
+                       th:style="${d.number == 1 ? 'grid-column-start:' + month.atDay(1).dayOfWeek.value : null}"
+                       th:class="|${d.today ? 'today' : ''} ${d.count > 0 ? 'marked' : ''}|"
+                       th:attr="aria-current=${d.number == calendar.day ? 'date' : null}"
+                       th:aria-label="|${d.number}일 일정 ${d.count}건|"
+                       th:href="@{/events(month=${month},day=${d.number},gameId=${gameId},state=${state})} + '#agenda'"
+                       th:text="${d.number}"></a>
+                </div>
+                <div class="legend"><span>일정 있음</span><span>오늘</span></div>
+            </section>
+            <p class="guide">공식 공지에서 직접 확인한 아시아 서버 일정입니다. 시각은 한국 시간(KST)으로 표시합니다.</p>
+            <p class="guide">시작 시각이 없으면 서버 날짜를 사용합니다. 종료 조건만 있는 일정은 시작일에만 표시합니다.</p>
+        </aside>
+        <section id="agenda" aria-label="이벤트 목록">
+            <div class="caption">
+                <strong th:text="|${month.monthValue}월 ${calendar.day == null ? '전체' : calendar.day + '일'} · ${calendar.events.size()}건|"></strong>
+                <a th:if="${calendar.day != null}" th:href="@{/events(month=${month},gameId=${gameId},state=${state})}">날짜 선택 해제</a>
+                <span th:unless="${calendar.day != null}">현재 상태 기준</span>
+            </div>
+            <div class="empty" th:if="${calendar.events.isEmpty()}">
+                <p>이 조건에 등록된 일정이 없습니다.</p>
+                <a th:href="@{/events(month=${month})}">이 달 전체 보기</a>
+            </div>
+            <article th:each="entry : ${calendar.events}" th:with="event=${entry.event}">
+                <div class="event-meta">
+                    <span class="badge" th:classappend="${entry.state}" th:text="${entry.state.label()}"></span>
+                    <a th:href="@{/games/{id}(id=${event.gameId})}" th:text="${event.gameName}"></a>
+                </div>
+                <h2 th:text="${event.title}"></h2>
+                <dl>
+                    <dt>시작</dt><dd th:text="${event.startLabel()}"></dd>
+                    <dt>종료</dt><dd th:text="${event.endLabel()}"></dd>
+                </dl>
+                <div class="reference">
+                    <span th:text="|공지 ${event.noticeDate} · 서버 UTC${event.serverOffset}|"></span>
+                    <a class="more" th:href="${event.sourceUrl}" rel="noopener noreferrer" target="_blank">공식 공지 ↗</a>
+                </div>
+            </article>
+        </section>
+    </div>
+</main>
+<footer class="wrap">일정 변경과 취소 여부는 공식 공지에서 확인하세요. 캘린더는 자동으로 새 공지를 수집하지 않습니다.</footer>
+</body>
+</html>
