@@ -27,6 +27,7 @@
     </form>
     <p class="hint">종료 시각이 확정된 관심 게임 일정 중 30일 안에 끝나는 일정을 보여 줍니다. 취소된 일정은 제외합니다.
         진행 중이고 ‘이벤트’ 분류를 선택한 게임만 발송 대상입니다.</p>
+    <p class="hint">마감 알림은 종료가 가까운 순서로 처리합니다. 대기 중인 공지도 있으면 한 건씩 번갈아 보냅니다.</p>
     <div class="caption">
         <span th:text="|종료 ${preview.hours}시간 이내 · 발송 대상 ${preview.eligibleCount}건 · 한국 시간 (KST)|"></span>
         <a href="/settings/notifications/history">발송 결과</a>

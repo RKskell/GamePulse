@@ -1,11 +1,14 @@
 package dev.gamepulse;
 
 import dev.gamepulse.domain.NewsCategory;
+import dev.gamepulse.dto.Announcement;
 import dev.gamepulse.external.DiscordWebhookClient;
 import dev.gamepulse.external.DiscordWebhookClient.Result;
+import dev.gamepulse.repository.DeliveryRepository;
 import dev.gamepulse.service.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,8 +19,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import static dev.gamepulse.external.DiscordWebhookClient.Outcome.*;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -44,6 +49,8 @@ class DeadlineIntegrationTest {
     @Autowired JdbcTemplate db;
     @Autowired DeadlineService deadlines;
     @Autowired DeliveryService sender;
+    @Autowired DeliveryRepository deliveries;
+    @Autowired NewsBatchService batches;
     @Autowired FavoriteService favorites;
     @Autowired EventEditor editor;
     @Autowired NotificationPreferences preferences;
@@ -59,6 +66,105 @@ class DeadlineIntegrationTest {
         when(discord.destinationKey()).thenReturn(Optional.of("private-destination"));
         when(discord.send(anyString(), anyString(), anyString())).thenReturn(new Result(SENT, null, 0));
         favorites.setFavorite(game, true);
+    }
+
+    private DeliveryService workerWithNews(int count) {
+        long steam = feed.games("Counter").getFirst().id();
+        favorites.setFavorite(steam, true);
+        preferences.save(steam, Set.of(NewsCategory.UPDATE));
+        batches.storeSteam(steam, List.of());
+        batches.storeSteam(steam, IntStream.rangeClosed(1, count)
+                .mapToObj(i -> new Announcement(Integer.toString(i), "Patch " + i, "https://example.org/" + i, NOW))
+                .toList());
+        assertThat(deliveries.summary(clock.instant()).scheduled()).isEqualTo(count);
+        return new DeliveryService(deliveries, discord, clock, deadlines);
+    }
+
+    private List<String> messages(int count) {
+        var titles = ArgumentCaptor.forClass(String.class);
+        verify(discord, times(count)).send(anyString(), titles.capture(), anyString());
+        return titles.getAllValues();
+    }
+
+    @Test
+    void imminentDeadlinesAlternateWithABurstOfNewsAndNeitherQueueStalls() {
+        Instant start = END.minusSeconds(45);
+        when(clock.instant()).thenReturn(start);
+        var worker = workerWithNews(30);
+        // The lexicographically later event ends sooner. A news-only drain would miss both.
+        db.update("UPDATE game_events SET ends_at='2027-01-06 19:59:30' WHERE game_id=? AND event_key='supply-2'", game);
+        for (int i = 0; i < 33; i++) {
+            when(clock.instant()).thenReturn(start.plusSeconds(i * 5L));
+            worker.dispatchNext();
+        }
+        var sent = messages(32);
+        assertThat(sent.get(0)).contains("[이벤트 마감]", "이성 보급");
+        assertThat(sent.get(1)).isEqualTo("Patch 1");
+        assertThat(sent.get(2)).contains("[이벤트 마감]", "창백의 종말");
+        assertThat(sent.stream().filter(s -> s.startsWith("Patch ")).toList())
+                .containsExactlyElementsOf(IntStream.rangeClosed(1, 30).mapToObj(i -> "Patch " + i).toList());
+        assertThat(statuses()).containsExactly("SENT", "SENT");
+        assertThat(deliveries.summary(clock.instant()).scheduled()).isZero();
+    }
+
+    @Test
+    void reminderBurstLeavesRoomForNewsAndRestartSkipsAlreadySentEvents() {
+        var worker = workerWithNews(2);
+        db.update("""
+                UPDATE game_events SET ends_at = '2027-01-06 19:00:00', end_note = NULL
+                WHERE game_id = ? AND event_key IN ('carrot', 'competition', 'march')
+                """, game);
+        worker.dispatchNext();
+        worker.dispatchNext();
+        worker.dispatchNext();
+        worker.dispatchNext();
+        var restarted = new DeliveryService(deliveries, discord, clock, deadlines);
+        for (int i = 0; i < 4; i++) restarted.dispatchNext();
+        var sent = messages(7);
+        assertThat(sent).doesNotHaveDuplicates();
+        assertThat(sent.get(1)).isEqualTo("Patch 1");
+        assertThat(sent.get(3)).isEqualTo("Patch 2");
+        assertThat(sent.subList(4, 7)).allMatch(title -> title.startsWith("[이벤트 마감]"));
+        assertThat(statuses()).hasSize(5).containsOnly("SENT");
+    }
+
+    @Test
+    void deadlineRateLimitPausesBothKindsAndDoesNotUseUpNewsTurn() {
+        var worker = workerWithNews(2);
+        when(discord.send(any(), any(), any())).thenReturn(new Result(RETRY, "HTTP_429", 45),
+                new Result(SENT, null, 0));
+        worker.dispatchNext();
+        when(clock.instant()).thenReturn(NOW.plusSeconds(44));
+        worker.dispatchNext();
+        assertThat(messages(1).getFirst()).startsWith("[이벤트 마감]");
+        for (int i = 0; i < 4; i++) {
+            when(clock.instant()).thenReturn(NOW.plusSeconds(45 + 5L * i));
+            worker.dispatchNext();
+        }
+        var sent = messages(5);
+        assertThat(sent.get(1)).isEqualTo("Patch 1");
+        assertThat(sent.get(2)).isEqualTo(sent.getFirst());
+        assertThat(sent.get(3)).isEqualTo("Patch 2");
+        assertThat(sent.get(4)).startsWith("[이벤트 마감]").isNotEqualTo(sent.getFirst());
+        assertThat(statuses()).containsExactly("SENT", "SENT");
+    }
+
+    @Test
+    void retryBackoffDoesNotBlockOtherAlertsOrReviveAnExpiredEvent() {
+        var worker = workerWithNews(2);
+        editor.changeCancellation(game, "pale-end-registration", 0, true);
+        when(clock.instant()).thenReturn(END.minusSeconds(20));
+        when(discord.send(any(), any(), any())).thenReturn(new Result(RETRY, "HTTP_503", 0),
+                new Result(SENT, null, 0));
+        worker.dispatchNext();
+        when(clock.instant()).thenReturn(END.minusSeconds(15));
+        worker.dispatchNext();
+        when(clock.instant()).thenReturn(END.minusSeconds(10));
+        worker.dispatchNext();
+        when(clock.instant()).thenReturn(END.plusSeconds(15));
+        worker.dispatchNext();
+        assertThat(messages(3).subList(1, 3)).containsExactly("Patch 1", "Patch 2");
+        assertThat(statuses()).containsExactly("CANCELLED");
     }
 
     @Test
@@ -182,7 +288,7 @@ class DeadlineIntegrationTest {
         assertThat(statuses()).containsExactly("CANCELLED", "CANCELLED");
     }
 
-    private java.util.List<String> statuses() {
+    private List<String> statuses() {
         return db.queryForList("SELECT status FROM notification_deliveries WHERE event_game_id=? ORDER BY id",
                 String.class, game);
     }

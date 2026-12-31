@@ -76,6 +76,7 @@
         <a th:if="${queue.hasNext}" th:href="@{/settings/notifications/queue(scope=${queue.scope},page=${queue.page + 1})}">다음 →</a>
     </nav>
     <footer>
+        <p th:if="${queue.remindersEnabled}">공지와 마감 알림이 모두 준비되면 한 건씩 번갈아 처리합니다. 마감 알림끼리는 종료가 가까운 순서입니다. 목록은 예약 시각순입니다.</p>
         <p>예약 건수는 첫 발송 대기와 재시도 대기의 합계입니다. 예약 시각이 지나도 발송 설정과 요청 제한에 따라 보류될 수 있습니다.</p>
         <p>발송 중은 결과가 아직 기록되지 않은 상태입니다. 조회는 발송이나 연결 테스트를 실행하지 않습니다. <a class="more" href="/settings/notifications">알림 설정 →</a></p>
     </footer>
