@@ -177,6 +177,111 @@ class NotificationSettingsIntegrationTest {
         verify(discord, times(4)).send(any(), any(), any());
     }
 
+    private static final String QUEUE = "/api/notifications/queue";
+    private static final String QUEUE_PAGE = SETTINGS + "/queue";
+
+    private void queueTwoDestinations() {
+        favorites.setFavorite(cs, true);
+        batches.storeSteam(cs, List.of());
+        batches.storeSteam(cs, List.of(article(1, "Patch A")));
+        when(discord.destinationKey()).thenReturn(Optional.of("second-private-target"));
+        when(clock.instant()).thenReturn(NOW.plusSeconds(60));
+        batches.storeSteam(cs, List.of(article(2, "Patch B")));
+    }
+
+    @Test
+    void queueSeparatesTargetsWithoutReassigningOrSendingPendingAlerts() throws Exception {
+        queueTwoDestinations();
+        mvc.perform(get(QUEUE + "?scope=CURRENT")).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.enabled").value(true))
+                .andExpect(jsonPath("$.groups[0].scope").value("CURRENT"))
+                .andExpect(jsonPath("$.groups[0].scheduled").value(1))
+                .andExpect(jsonPath("$.groups[0].due").value(1))
+                .andExpect(jsonPath("$.groups[1].scope").value("PREVIOUS"))
+                .andExpect(jsonPath("$.groups[1].pending").value(1))
+                .andExpect(jsonPath("$.groups[1].earliestAt").value(NOW.toString()))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].title").value("Patch B"))
+                .andExpect(content().string(not(containsString("second-private-target"))))
+                .andExpect(content().string(not(containsString("private-destination"))));
+        mvc.perform(get(QUEUE_PAGE + "?scope=PREVIOUS")).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(content().string(containsString("Patch A")))
+                .andExpect(content().string(not(containsString("Patch B"))))
+                .andExpect(content().string(not(containsString("private-destination"))))
+                .andExpect(content().string(not(containsString("second-private-target"))));
+        mvc.perform(get(QUEUE + "?size=1")).andExpect(jsonPath("$.hasNext").value(true))
+                .andExpect(jsonPath("$.items[0].scope").value("PREVIOUS"));
+        mvc.perform(get(QUEUE + "?size=1&page=1")).andExpect(jsonPath("$.hasNext").value(false))
+                .andExpect(jsonPath("$.items[0].scope").value("CURRENT"));
+        verify(discord, never()).send(any(), any(), any());
+        when(discord.send(any(), any(), any())).thenReturn(new Result(SENT, null, 0));
+        sender.dispatchNext();
+        sender.dispatchNext();
+        verify(discord, times(1)).send(any(), eq("Patch B"), any());
+        mvc.perform(get(QUEUE)).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.groups[0].scheduled").value(0))
+                .andExpect(jsonPath("$.items[0].scope").value("PREVIOUS"));
+    }
+
+    @Test
+    void disabledQueueGroupsEverythingAsPausedAndDoesNotGuessTheDestination() throws Exception {
+        queueTwoDestinations();
+        when(discord.destinationKey()).thenReturn(Optional.empty());
+        mvc.perform(get(QUEUE)).andExpect(jsonPath("$.enabled").value(false))
+                .andExpect(jsonPath("$.groups.length()").value(1))
+                .andExpect(jsonPath("$.groups[0].scope").value("DISABLED"))
+                .andExpect(jsonPath("$.groups[0].scheduled").value(2))
+                .andExpect(jsonPath("$.items[1].scope").value("DISABLED"));
+        mvc.perform(get(QUEUE + "?scope=CURRENT")).andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(get(QUEUE_PAGE)).andExpect(status().isOk())
+                .andExpect(content().string(containsString("예약은 보류 중입니다")))
+                .andExpect(content().string(containsString("예약 2건")));
+        assertThat(count()).isEqualTo(2);
+        verify(discord, never()).send(any(), any(), any());
+    }
+
+    @Test
+    void queueRespectsCurrentRateLimitEvenWhenItsRetryWasCancelled() throws Exception {
+        queueTwoDestinations();
+        when(discord.send(any(), any(), any())).thenReturn(new Result(RETRY, "private-error", 90));
+        sender.dispatchNext();
+        var until = NOW.plusSeconds(150);
+        mvc.perform(get(QUEUE)).andExpect(jsonPath("$.limitedUntil").value(until.toString()))
+                .andExpect(jsonPath("$.groups[0].retry").value(1))
+                .andExpect(jsonPath("$.groups[0].due").value(0))
+                .andExpect(jsonPath("$.items[1].status").value("RETRY"))
+                .andExpect(content().string(not(containsString("private-error"))));
+        favorites.setFavorite(cs, false);
+        mvc.perform(get(QUEUE)).andExpect(jsonPath("$.limitedUntil").value(until.toString()))
+                .andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(get(QUEUE_PAGE)).andExpect(content().string(containsString("요청 제한 중")))
+                .andExpect(content().string(containsString("2026.12.29 10:02:30")));
+        when(discord.destinationKey()).thenReturn(Optional.of("private-destination"));
+        mvc.perform(get(QUEUE)).andExpect(jsonPath("$.limitedUntil").isEmpty());
+        when(discord.destinationKey()).thenReturn(Optional.of("second-private-target"));
+        when(clock.instant()).thenReturn(until);
+        mvc.perform(get(QUEUE)).andExpect(jsonPath("$.limitedUntil").isEmpty());
+    }
+
+    @Test
+    void queueExcludesTerminalStatesAndDoesNotClaimOrReclassifyInFlightMessages() throws Exception {
+        queueTwoDestinations();
+        db.update("UPDATE notification_deliveries SET status='UNKNOWN', next_attempt_at=NULL WHERE destination_key='private-destination'");
+        db.update("UPDATE notification_deliveries SET status='SENDING', next_attempt_at=NULL, attempted_at='2020-01-01 00:00:00' WHERE status='PENDING'");
+        mvc.perform(get(QUEUE)).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.groups[0].sending").value(1))
+                .andExpect(jsonPath("$.groups[0].scheduled").value(0))
+                .andExpect(jsonPath("$.items[0].status").value("SENDING"));
+        mvc.perform(get(QUEUE + "?scope=PREVIOUS")).andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(get(QUEUE + "?scope=invalid")).andExpect(status().isBadRequest());
+        mvc.perform(get(QUEUE + "?size=101")).andExpect(status().isBadRequest());
+        mvc.perform(get(QUEUE_PAGE + "?page=-1")).andExpect(status().isBadRequest());
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM notification_deliveries WHERE status='SENDING'",
+                Integer.class)).isOne();
+    }
+
     @Test
     void invalidOrForeignRequestsCannotChangeSettings() throws Exception {
         mvc.perform(post(SETTINGS + "/{id}", cs).param("action", "SAVE").header("Origin", "https://example.org"))

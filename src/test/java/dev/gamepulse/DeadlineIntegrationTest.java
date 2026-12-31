@@ -125,6 +125,19 @@ class DeadlineIntegrationTest {
     }
 
     @Test
+    void queueIncludesDeadlineRetriesWithTheOriginalEndTime() throws Exception {
+        when(discord.send(any(), any(), any())).thenReturn(new Result(RETRY, "TEMPORARY", 0));
+        sender.dispatchNext();
+        mvc.perform(get("/api/notifications/queue")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.remindersEnabled").value(true))
+                .andExpect(jsonPath("$.items[0].deadlineAt").value(END.toString()))
+                .andExpect(jsonPath("$.groups[0].retry").value(1));
+        mvc.perform(get("/settings/notifications/queue")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("마감 2027.01.07 05:00")));
+        verify(discord, times(1)).send(any(), any(), any());
+    }
+
+    @Test
     void retryRespectsDestinationLimitAndSkipsUnknown() {
         when(discord.send(any(), any(), any())).thenReturn(new Result(RETRY, "LIMIT", 45),
                 new Result(UNKNOWN, "TIMEOUT", 0), new Result(SENT, null, 0));

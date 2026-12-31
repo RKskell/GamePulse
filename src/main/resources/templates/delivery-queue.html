@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Discord 대기열 진단 · GamePulse</title>
+    <link rel="stylesheet" href="/feed.css">
+    <link rel="stylesheet" href="/notifications.css">
+</head>
+<body>
+<header th:replace="~{fragments :: header('notifications')}"></header>
+<main class="wrap">
+    <div class="heading">
+        <div>
+            <h1>Discord 대기열 진단</h1>
+            <small th:text="|조회 ${queue.seoul(queue.asOf)} · 한국 시간 (KST)|"></small>
+        </div>
+        <a class="more" th:href="@{/settings/notifications/queue(scope=${queue.scope},page=${queue.page})}">새로고침 ↻</a>
+    </div>
+    <section class="channel" aria-label="자동 발송 상태">
+        <strong th:classappend="${queue.enabled and queue.limitedUntil == null ? 'active' : ''}"
+                th:text="${!queue.enabled ? '자동 발송 꺼짐' : (queue.limitedUntil != null ? '요청 제한 중' : '자동 발송 켜짐')}"></strong>
+        <p th:unless="${queue.enabled}">예약은 보류 중입니다. 현재 대상과 이전 대상을 구분할 수 없습니다. 발송을 켜면 같은 웹훅의 예약만 이어서 처리합니다.</p>
+        <p th:if="${queue.enabled and queue.limitedUntil == null}">현재 대상의 예약만 처리합니다. 이전 대상의 예약은 다른 웹훅으로 보내지 않습니다.</p>
+        <p th:if="${queue.limitedUntil != null}" th:text="|현재 대상의 요청 제한 해제 예정 시각은 ${queue.seoul(queue.limitedUntil)}입니다. 이전 대상의 예약은 그대로 유지됩니다.|"></p>
+    </section>
+    <div class="queue-groups">
+        <a class="queue-group" th:each="group : ${queue.groups}"
+           th:href="@{/settings/notifications/queue(scope=${group.scope})}"
+           th:attr="aria-current=${queue.scope == group.scope ? 'page' : null}">
+            <h2>
+                <span th:text="${queue.enabled ? group.scope.label() : '전체 대상'}"></span>
+                <strong th:text="|예약 ${group.scheduled()}건|"></strong>
+            </h2>
+            <dl>
+                <div><dt>첫 발송 대기</dt><dd th:text="${group.pending}"></dd></div>
+                <div><dt>재시도 대기</dt><dd th:text="${group.retry}"></dd></div>
+                <div><dt>발송 중</dt><dd th:text="${group.sending}"></dd></div>
+            </dl>
+            <small th:if="${group.earliestAt != null}" th:text="|가장 이른 예약 ${queue.seoul(group.earliestAt)} · 시각 도래 ${group.due}건|"></small>
+            <small th:unless="${group.earliestAt != null}">대기 중인 예약이 없습니다.</small>
+        </a>
+    </div>
+    <p class="hint" th:if="${queue.enabled and !queue.remindersEnabled}">마감 자동 발송이 꺼져 있어 이벤트 마감 재시도는 보류됩니다.</p>
+    <div class="caption">
+        <span th:text="${queue.scope == null ? '전체 대기열' : queue.scope.label() + ' 대기열'}"></span>
+        <a th:if="${queue.scope != null or queue.page > 0}" href="/settings/notifications/queue">전체 보기</a>
+        <a href="/settings/notifications/history">발송 결과 →</a>
+    </div>
+    <p class="empty" th:if="${queue.items.isEmpty()}">표시할 대기 또는 발송 중인 알림이 없습니다.</p>
+    <ul>
+        <li class="delivery" th:each="item : ${queue.items}">
+            <span class="badge" th:attr="data-state=${item.status}" th:text="${item.status.label()}"></span>
+            <div class="copy">
+                <div class="meta">
+                    <strong th:text="${item.gameName}"></strong>
+                    <span class="topic" th:text="${item.scope.label()}"></span>
+                    <span th:text="${item.deadlineAt == null ? '공지' : '이벤트 마감'}"></span>
+                    <span th:text="|시도 ${item.attempts}회|"></span>
+                </div>
+                <h2 th:text="${item.title}"></h2>
+                <div class="meta times">
+                    <time th:if="${item.nextAttemptAt != null}" th:datetime="${item.nextAttemptAt}"
+                          th:text="|예약 ${queue.seoul(item.nextAttemptAt)}|"></time>
+                    <time th:if="${item.attemptedAt != null}" th:datetime="${item.attemptedAt}"
+                          th:text="|마지막 시도 ${queue.seoul(item.attemptedAt)}|"></time>
+                    <time th:if="${item.deadlineAt != null}" th:datetime="${item.deadlineAt}"
+                          th:text="|마감 ${queue.seoul(item.deadlineAt)}|"></time>
+                </div>
+            </div>
+        </li>
+    </ul>
+    <nav class="pager" aria-label="대기열 페이지" th:if="${queue.page > 0 or queue.hasNext}">
+        <a th:if="${queue.page > 0}" th:href="@{/settings/notifications/queue(scope=${queue.scope},page=${queue.page - 1})}">← 이전</a>
+        <span th:text="|${queue.page + 1} 페이지|"></span>
+        <a th:if="${queue.hasNext}" th:href="@{/settings/notifications/queue(scope=${queue.scope},page=${queue.page + 1})}">다음 →</a>
+    </nav>
+    <footer>
+        <p>예약 건수는 첫 발송 대기와 재시도 대기의 합계입니다. 예약 시각이 지나도 발송 설정과 요청 제한에 따라 보류될 수 있습니다.</p>
+        <p>발송 중은 결과가 아직 기록되지 않은 상태입니다. 조회는 발송이나 연결 테스트를 실행하지 않습니다. <a class="more" href="/settings/notifications">알림 설정 →</a></p>
+    </footer>
+</main>
+</body>
+</html>

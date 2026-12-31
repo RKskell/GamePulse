@@ -1,6 +1,8 @@
 package dev.gamepulse.repository;
 
 import dev.gamepulse.dto.Delivery;
+import dev.gamepulse.dto.DeliveryQueue;
+import dev.gamepulse.dto.DeliveryQueue.Scope;
 import dev.gamepulse.dto.DeliveryView;
 import dev.gamepulse.domain.NewsCategory;
 import dev.gamepulse.domain.GameEvent;
@@ -17,7 +19,9 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Repository
@@ -30,6 +34,60 @@ public class DeliveryRepository {
     }
 
     public record QueueSummary(long scheduled, long sending, long failed, long unknown, Long oldestDueSeconds) {}
+
+    // The destination never leaves the query. With sending off there is no active key to compare.
+    private static final String QUEUE_ROWS = """
+            FROM (
+                SELECT id, news_item_id, event_game_id, event_key, deadline_at, attempt_count,
+                       attempted_at, next_attempt_at, status,
+                       CASE WHEN ? IS NULL THEN 'DISABLED'
+                            WHEN destination_key = ? THEN 'CURRENT' ELSE 'PREVIOUS' END AS queue_scope
+                FROM notification_deliveries
+                WHERE status = 'SENDING' OR (status IN ('PENDING','FAILED') AND next_attempt_at IS NOT NULL)
+            ) q
+            """;
+
+    public Map<Scope, DeliveryQueue.Group> queueGroups(String destination, Instant now) {
+        var groups = new EnumMap<Scope, DeliveryQueue.Group>(Scope.class);
+        jdbc.query("""
+                SELECT queue_scope, COUNT(CASE WHEN status = 'PENDING' THEN 1 END) AS pending_count,
+                       COUNT(CASE WHEN status = 'FAILED' THEN 1 END) AS retry_count,
+                       COUNT(CASE WHEN status = 'SENDING' THEN 1 END) AS sending_count,
+                       COUNT(CASE WHEN next_attempt_at <= ? THEN 1 END) AS due_count,
+                       MIN(next_attempt_at) AS earliest
+                """ + QUEUE_ROWS + " GROUP BY queue_scope", rs -> {
+            var scope = Scope.valueOf(rs.getString("queue_scope"));
+            groups.put(scope, new DeliveryQueue.Group(scope, rs.getLong("pending_count"), rs.getLong("retry_count"),
+                    rs.getLong("sending_count"), rs.getLong("due_count"), instant(rs, "earliest")));
+        }, utc(now), destination, destination);
+        return groups;
+    }
+
+    public List<DeliveryQueue.Item> queueItems(String destination, Scope scope, int limit, int offset) {
+        var sql = """
+                SELECT q.*, g.name, COALESCE(n.title, e.title) AS title
+                """ + QUEUE_ROWS + """
+                LEFT JOIN news_items n ON n.id = q.news_item_id
+                LEFT JOIN game_events e ON e.game_id = q.event_game_id AND e.event_key = q.event_key
+                JOIN games g ON g.id = COALESCE(n.game_id, q.event_game_id)
+                WHERE (? IS NULL OR q.queue_scope = ?)
+                ORDER BY COALESCE(q.next_attempt_at, q.attempted_at), q.id LIMIT ? OFFSET ?
+                """;
+        String selected = scope == null ? null : scope.name();
+        return jdbc.query(sql, (rs, row) -> new DeliveryQueue.Item(Scope.valueOf(rs.getString("queue_scope")),
+                rs.getString("name"), rs.getString("title"), "FAILED".equals(rs.getString("status"))
+                        ? DeliveryView.Status.RETRY : DeliveryView.Status.valueOf(rs.getString("status")),
+                rs.getInt("attempt_count"), instant(rs, "next_attempt_at"), instant(rs, "attempted_at"),
+                instant(rs, "deadline_at")), destination, destination, selected, selected, limit, offset);
+    }
+
+    public Instant limitedUntil(String destination, Instant now) {
+        // A completed or cancelled request can still impose a limit on this destination.
+        return jdbc.queryForObject("""
+                SELECT MAX(rate_limit_until) AS limited_until FROM notification_deliveries
+                WHERE destination_key = ? AND rate_limit_until > ?
+                """, (rs, row) -> instant(rs, "limited_until"), destination, utc(now));
+    }
 
     public List<DeliveryView> history(Long gameId, DeliveryView.Status status, int limit, int offset) {
         String sql = """
@@ -111,9 +169,7 @@ public class DeliveryRepository {
     }
 
     public boolean limited(String destination, Instant now) {
-        return jdbc.queryForObject("""
-                SELECT COUNT(*) FROM notification_deliveries WHERE destination_key = ? AND rate_limit_until > ?
-                """, Long.class, destination, utc(now)) > 0;
+        return limitedUntil(destination, now) != null;
     }
 
     public void cancelObsoleteDeadlines(String destination, Instant now) {

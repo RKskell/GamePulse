@@ -19,6 +19,7 @@
 | GET | `/api/health` | — | 200 · DB 조회 및 알림 집계 |
 | GET | `/api/collections` | `state` | 200 · 게임과 입력별 최근 공지 수집 결과 |
 | GET | `/api/collections/history` | `gameId`, `source`, `state`, `page`, `size` | 200 · 연속 실패와 복구 이력 |
+| GET | `/api/notifications/queue` | `scope`, `page`, `size` | 200 · Discord 발송 대상별 대기열 진단 |
 | GET | `/api/notifications/deadlines` | `hours` | 200 · 관심 게임의 마감 알림 대상과 사유 |
 | GET | `/api/notifications/deliveries` | `gameId`, `status`, `page`, `size` | 200 · 발송 결과와 다음 페이지 여부 |
 
@@ -151,6 +152,22 @@ YouTube Data API로 조회한 영상은 게시 시각 내림차순, 직접 선�
 | `oldestDueSeconds` | 가장 이른 예약 시각이 지난 뒤의 초 수. 기한이 된 예약이 없으면 `null` |
 
 모든 대상의 이력을 합산한다. 이전 대상의 예약과 과거의 실패도 포함한다. 429로 대기하는 동안에도 지연 시간이 늘어날 수 있다.
+
+## Discord 대기열 진단
+
+`GET /api/notifications/queue?scope=CURRENT&page=0&size=20`은 현재 웹훅에 예약된 알림과 결과를 기다리는 발송 건을 조회한다. [대기열 진단 화면](http://127.0.0.1:8080/settings/notifications/queue)과 같은 읽기 전용 조회다. 발송, 재예약, 상태 변경이나 Discord 호출을 하지 않는다. 응답은 캐시하지 않는다.
+
+| `scope` | 조회 대상 |
+| --- | --- |
+| 생략 | 전체 대기열 |
+| `CURRENT` | 자동 발송을 켠 상태에서 현재 웹훅과 일치하는 건 |
+| `PREVIOUS` | 자동 발송을 켠 상태에서 현재 웹훅과 일치하지 않는 모든 건 |
+| `DISABLED` | 자동 발송을 끈 상태의 전체 대기열 |
+
+- `asOf`는 조회 시각이다. `enabled`와 `remindersEnabled`는 각각 자동 발송과 마감 알림 활성 여부다. `limitedUntil`은 현재 대상의 요청 제한이 끝나는 시각이며 제한이 없거나 발송이 꺼져 있으면 null이다. API의 시각은 UTC다.
+- `groups`는 필터와 무관한 전체 집계다. 발송을 켜면 현재·이전 두 그룹, 끄면 대상 구분 없이 한 그룹만 제공한다. `scheduled`는 최초 대기 `pending`과 재시도 `retry`의 합이며 `sending`은 별도다. `earliestAt`은 가장 이른 예약 시각이다. `due`는 예약 시각이 지난 건수로, 보류 중인 예약도 센다.
+- `items`는 선택한 그룹의 알림을 예약 시각순으로 제공한다. 발송 중이면 시도 시각을 쓴다. 완료·최종 실패·결과 불명·취소는 발송 결과에서 확인한다. 웹훅 주소, 대상 키, 내부 오류 문자열은 반환하지 않는다.
+- `page`는 0~1,000,000, `size`는 1~100이며 기본값은 각각 0과 20이다. 다음 페이지 여부는 `hasNext`로 확인한다. 해당 그룹이 없으면 빈 목록, 잘못된 필터나 범위는 400을 반환한다.
 
 ### 공지 수집 상태
 
