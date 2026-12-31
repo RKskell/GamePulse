@@ -15,9 +15,21 @@
             <h1>공지 수집 상태</h1>
             <small>최근에 끝난 수집 기준 · 한국 시간 (KST)</small>
         </div>
-        <a class="more" href="/collections">새로고침 ↻</a>
+        <a class="more" th:href="@{/collections(state=${selected})}">새로고침 ↻</a>
     </div>
-    <p class="empty" th:if="${rows.isEmpty()}">등록된 수집 대상이 없습니다.</p>
+    <nav class="status-filters" aria-label="수집 상태 필터">
+        <a th:each="filter : ${filters}" th:href="@{/collections(state=${filter})}"
+           th:attr="aria-current=${selected == filter ? 'page' : null},data-filter=${filter}">
+            <span th:text="${filter.label()}"></span>
+            <strong th:text="${filter.count(allRows)}"></strong>
+        </a>
+    </nav>
+    <p class="filter-note">게임별로 수집 출처를 각각 셉니다. 대기·꺼짐·미설정은 실패와 지연에서 제외합니다.</p>
+    <p class="empty" th:if="${allRows.isEmpty()}">등록된 수집 대상이 없습니다.</p>
+    <div class="empty" th:if="${!allRows.isEmpty() and rows.isEmpty()}">
+        <p th:text="|${selected.label()} 상태인 수집 대상이 없습니다.|"></p>
+        <a href="/collections">전체 수집 상태 보기</a>
+    </div>
     <table th:unless="${rows.isEmpty()}" aria-label="게임 및 출처별 공지 수집 결과">
         <thead>
         <tr>

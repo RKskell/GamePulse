@@ -17,7 +17,7 @@
 | POST | `/api/favorites/{gameId}` | — | 204 · 관심 등록 |
 | DELETE | `/api/favorites/{gameId}` | — | 204 · 관심 해제 |
 | GET | `/api/health` | — | 200 · DB 조회 및 알림 집계 |
-| GET | `/api/collections` | — | 200 · 게임과 입력별 최근 공지 수집 결과 |
+| GET | `/api/collections` | `state` | 200 · 게임과 입력별 최근 공지 수집 결과 |
 | GET | `/api/notifications/deadlines` | `hours` | 200 · 관심 게임의 마감 알림 대상과 사유 |
 | GET | `/api/notifications/deliveries` | `gameId`, `status`, `page`, `size` | 200 · 발송 결과와 다음 페이지 여부 |
 
@@ -156,6 +156,17 @@ YouTube Data API로 조회한 영상은 게시 시각 내림차순, 직접 선�
 `latestOnly`가 `true`인 App Store 입력은 매번 최신 버전 한 건만 확인한다. 수집 성공은 중간 버전을 모두 확보했다는 의미가 아니다.
 
 `GET /api/collections`는 수집을 실행하지 않고 현재 설정과 최근 완료 결과를 배열로 반환한다. 화면은 [수집 상태](http://127.0.0.1:8080/collections)에서 확인한다.
+
+`GET /api/collections?state=ISSUES`는 최근 수집이 실패했거나 갱신이 지연된 입력만 반환한다. 같은 게임이라도 출처가 다르면 별도 항목이다. 응답 순서는 전체 목록과 같고 일치하는 입력이 없으면 빈 배열을 반환한다.
+
+| 조회 조건 | 포함되는 상태 |
+| --- | --- |
+| 생략 또는 `ALL` | 전체 |
+| `ISSUES` | `FAILED`, `STALE` |
+| `FAILED` | 실패 |
+| `STALE` | 지연 |
+
+다른 필터 값은 400을 반환한다. `ISSUES`와 `ALL`은 조회 조건으로만 사용한다.
 
 - `gameId`, `gameName`, `source`로 대상을 식별한다. `STEAM`, `APP_STORE_KR`, `ENDFIELD_LOCAL`, `ENDFIELD_ALERTS`로 구분한다.
 - `state`는 꺼짐 `DISABLED`, 입력 미설정 `UNCONFIGURED`, 첫 완료 대기 `WAITING`, 최근 실패 `FAILED`, 마지막 성공 후 주기의 두 배 초과 `STALE`, 성공 `SUCCESS` 순으로 판정한다.

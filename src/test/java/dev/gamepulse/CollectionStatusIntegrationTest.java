@@ -12,6 +12,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.ResourceAccessException;
@@ -52,6 +53,7 @@ class CollectionStatusIntegrationTest {
     @Autowired MockMvc mvc;
     @MockitoBean SteamNewsClient steam;
     @MockitoBean Clock clock;
+    @MockitoSpyBean CollectionStatusService statusService;
 
     private CollectionStatusService enabled(EndfieldNoticeService inputs) {
         return new CollectionStatusService(feed, inputs, results, clock, true, HOUR, true, HOUR, true, HOUR);
@@ -120,6 +122,64 @@ class CollectionStatusIntegrationTest {
                 .satisfies(remote -> assertThat(remote.state()).isEqualTo(SUCCESS));
         assertThat(enabled(notices).list()).filteredOn(r -> r.source() == ENDFIELD_ALERTS).singleElement()
                 .satisfies(remote -> assertThat(remote.state()).isEqualTo(UNCONFIGURED));
+    }
+
+    @Test
+    void filtersTheSameSnapshotByFailureAndDelayWithoutStartingCollection() throws Exception {
+        when(clock.instant()).thenReturn(NOW);
+        long cs = feed.games("Counter").getFirst().id();
+        long dota = feed.games("Dota").getFirst().id();
+        long endfield = feed.games("엔드필드").getFirst().id();
+        Instant old = NOW.minusSeconds(7201);
+        results.success(cs, STEAM, old, old, 1);
+        results.failure(cs, STEAM, NOW);
+        results.success(dota, STEAM, old, old, 0);
+        results.success(endfield, APP_STORE_KR, NOW.minusSeconds(7200), NOW.minusSeconds(7200), 0);
+        results.failure(endfield, ENDFIELD_ALERTS, NOW);
+
+        var snapshot = enabled(notices).list();
+        assertThat(snapshot).filteredOn(r -> r.source() == ENDFIELD_ALERTS).singleElement()
+                .satisfies(r -> assertThat(r.state()).isEqualTo(UNCONFIGURED));
+        assertThat(snapshot).filteredOn(r -> r.gameId() == endfield && r.source() == APP_STORE_KR)
+                .singleElement().satisfies(r -> assertThat(r.state()).isEqualTo(SUCCESS));
+        doReturn(snapshot).when(statusService).list();
+
+        String html = mvc.perform(get("/collections?state=FAILED")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Counter-Strike 2")))
+                .andExpect(content().string(not(containsString("Dota 2"))))
+                .andExpect(content().string(containsString("href=\"/collections?state=FAILED\">새로고침")))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html.replaceAll("\\s+", " "))
+                .contains("aria-current=\"page\" data-filter=\"FAILED\"")
+                .contains("<span>전체</span> <strong>" + snapshot.size() + "</strong>")
+                .contains("<span>실패·지연</span> <strong>2</strong>")
+                .contains("<span>실패</span> <strong>1</strong>")
+                .contains("<span>지연</span> <strong>1</strong>");
+        verify(statusService, times(1)).list();
+        mvc.perform(get("/api/collections?state=ISSUES")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].gameId").value(cs))
+                .andExpect(jsonPath("$[1].gameId").value(dota));
+        mvc.perform(get("/api/collections?state=FAILED"))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].state").value("FAILED"));
+        mvc.perform(get("/api/collections?state=STALE"))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].state").value("STALE"));
+        verifyNoInteractions(steam);
+    }
+
+    @Test
+    void disabledInputsWithOldFailuresDoNotCountAsIssuesAndInvalidFiltersReturn400() throws Exception {
+        when(clock.instant()).thenReturn(NOW);
+        results.failure(feed.games("Counter").getFirst().id(), STEAM, NOW);
+        mvc.perform(get("/collections?state=ISSUES")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("실패·지연 상태인 수집 대상이 없습니다.")))
+                .andExpect(content().string(containsString("전체 수집 상태 보기")))
+                .andExpect(content().string(not(containsString("등록된 수집 대상이 없습니다."))));
+        mvc.perform(get("/api/collections?state=ISSUES")).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/collections?state=ALL")).andExpect(jsonPath("$[0].state").value("DISABLED"));
+        mvc.perform(get("/collections?state=bad")).andExpect(status().isBadRequest()).andExpect(view().name("error"));
+        mvc.perform(get("/api/collections?state=bad")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400));
     }
 
     @Test
