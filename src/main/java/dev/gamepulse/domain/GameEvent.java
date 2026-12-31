@@ -3,13 +3,10 @@ package dev.gamepulse.domain;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import java.time.*;
-import java.time.format.DateTimeFormatter;
 
 public record GameEvent(long gameId, String gameName, String eventKey, String title, String sourceUrl,
                         LocalDate noticeDate, ZoneOffset serverOffset, Instant startsAt, LocalDate startsOn,
                         Instant endsAt, String endNote, @JsonIgnore boolean cancelled, @JsonIgnore long revision) {
-    public static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm").withZone(SEOUL);
 
     public EventState stateAt(Instant now) {
         if (cancelled) return EventState.CANCELLED;
@@ -26,11 +23,11 @@ public record GameEvent(long gameId, String gameName, String eventKey, String ti
 
     // Use the published date for a date-only start. Never extend an unknown ending indefinitely.
     public LocalDate firstDay() {
-        return startsAt == null ? startsOn : startsAt.atZone(SEOUL).toLocalDate();
+        return startsAt == null ? startsOn : startsAt.atZone(KoreanTime.ZONE).toLocalDate();
     }
 
     public LocalDate lastDay() {
-        return endsAt == null ? firstDay() : endsAt.minusNanos(1).atZone(SEOUL).toLocalDate();
+        return endsAt == null ? firstDay() : endsAt.minusNanos(1).atZone(KoreanTime.ZONE).toLocalDate();
     }
 
     public boolean includes(LocalDate date) {
@@ -42,10 +39,10 @@ public record GameEvent(long gameId, String gameName, String eventKey, String ti
     }
 
     public String startLabel() {
-        return startsAt == null ? startsOn + " (서버 날짜 · 시각 미공개)" : TIME.format(startsAt);
+        return startsAt == null ? startsOn + " (서버 날짜 · 시각 미공개)" : KoreanTime.format(startsAt);
     }
 
     public String endLabel() {
-        return endsAt == null ? endNote : TIME.format(endsAt);
+        return endsAt == null ? endNote : KoreanTime.format(endsAt);
     }
 }

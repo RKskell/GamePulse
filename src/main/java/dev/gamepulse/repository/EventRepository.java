@@ -1,6 +1,7 @@
 package dev.gamepulse.repository;
 
 import dev.gamepulse.domain.GameEvent;
+import dev.gamepulse.domain.KoreanTime;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -104,7 +105,7 @@ public class EventRepository {
     }
 
     private static LocalDateTime utcMidnight(LocalDate date) {
-        return date.atStartOfDay(GameEvent.SEOUL).withZoneSameInstant(ZoneOffset.UTC).toLocalDateTime();
+        return utc(KoreanTime.startOfDay(date));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

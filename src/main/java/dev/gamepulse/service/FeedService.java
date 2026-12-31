@@ -2,8 +2,8 @@ package dev.gamepulse.service;
 
 import dev.gamepulse.domain.NewsCategory;
 import dev.gamepulse.domain.SourceCheck;
-
 import dev.gamepulse.dto.GameView;
+import dev.gamepulse.dto.NewsSearch;
 import dev.gamepulse.dto.NewsView;
 import dev.gamepulse.repository.GameRepository;
 import dev.gamepulse.repository.NewsRepository;
@@ -46,15 +46,15 @@ public class FeedService {
     }
 
     public Slice<NewsView> search(Long gameId, String q, boolean favoritesOnly, int page, int size) {
-        return search(gameId, q, favoritesOnly, page, size, null);
+        return search(gameId, new NewsSearch(q, page, null, null), favoritesOnly, size, null);
     }
 
-    public Slice<NewsView> search(Long gameId, String q, boolean favoritesOnly, int page, int size,
+    public Slice<NewsView> search(Long gameId, NewsSearch filters, boolean favoritesOnly, int size,
                                   NewsCategory officialTopic) {
         if (gameId != null) {
             game(gameId);
         }
-        return news.search(gameId, q.strip(), favoritesOnly, officialTopic == null ? null : officialTopic.name(),
-                PageRequest.of(page, size));
+        return news.search(gameId, filters.q().strip(), favoritesOnly, officialTopic == null ? null : officialTopic.name(),
+                filters.uncheckedOnly(), filters.result(), filters.exclusiveEnd(), PageRequest.of(filters.page(), size));
     }
 }

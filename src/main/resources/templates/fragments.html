@@ -25,6 +25,9 @@
     <input type="hidden" name="enabled" th:value="${!active}">
     <input type="hidden" name="from" th:value="${section}">
     <input type="hidden" name="q" th:value="${q}">
+    <input type="hidden" name="officialTopic" th:if="${officialTopic != null}" th:value="${officialTopic}">
+    <input type="hidden" name="sourceCheck" th:if="${filters?.sourceCheck != null}" th:value="${filters.sourceCheck}">
+    <input type="hidden" name="checkedThrough" th:if="${filters?.checkedThrough != null}" th:value="${filters.checkedThrough}">
     <button type="submit" class="toggle" th:attr="aria-pressed=${active}"
             th:aria-label="${game.name + (active ? ' 관심 해제' : ' 관심 등록')}">
         <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">

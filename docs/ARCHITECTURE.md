@@ -68,6 +68,7 @@ stateDiagram-v2
 - 수정으로 발송 자격을 다시 판정하지 않는다. 기존 대기 건은 발송기가 선점할 때의 제목과 링크를 사용한다. 이미 선점한 건이나 전송을 마친 메시지는 소급 변경하지 않는다.
 - 수집 범위 안에 다시 등장한 공지만 비교한다. 본문만 바뀐 경우나 공급자가 삭제한 글은 감지할 수 없다.
 - Steam과 엔드필드의 원문 상태는 사용자가 [피드](../src/main/resources/templates/feed.html)에서 직접 확인해 남긴다. 검색 결과에서 빠지거나 일시적으로 연결에 실패한 경우에도 삭제로 판단하지 않는다. 서버는 상태 확인용 외부 요청을 보내지 않는다.
+- [NewsSearch](../src/main/java/dev/gamepulse/dto/NewsSearch.java)는 웹과 REST API의 공통 검색 조건이다. [한국 시간 변환](../src/main/java/dev/gamepulse/domain/KoreanTime.java)으로 선택한 날짜의 다음 날 자정을 구한 뒤 DB에서 그 시각보다 이른 확인 기록만 고른다. 필터와 정렬을 적용한 뒤 페이지를 자른다. 미확인은 조회 조건으로만 쓰며 기록할 수 없는 App Store 항목은 제외한다.
 - [저장소](../src/main/java/dev/gamepulse/repository/NewsRepository.java)는 공지 ID, 출처, 수정 횟수를 조건으로 확인 결과와 시각만 갱신한다. 수집 중 기존 공지 행을 잠가 주소 변경과 수동 기록이 엇갈리지 않게 한다. [공지](../src/main/java/dev/gamepulse/domain/NewsItem.java)의 URL이 바뀌면 이전 주소의 결과를 초기화한다. 발송 예약과 이력에는 영향을 주지 않는다.
 
 ## 이벤트 캘린더

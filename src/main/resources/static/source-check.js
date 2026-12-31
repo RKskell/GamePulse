@@ -1,3 +1,12 @@
+const resultFilter = document.querySelector('#sourceCheck');
+const throughFilter = document.querySelector('#checkedThrough');
+if (resultFilter && throughFilter) {
+    const syncDate = () => { throughFilter.disabled = resultFilter.value === 'UNCHECKED'; };
+    resultFilter.addEventListener('change', syncDate);
+    window.addEventListener('pageshow', syncDate);
+    syncDate();
+}
+
 document.querySelectorAll('.source-check form').forEach(form => {
     form.addEventListener('submit', async event => {
         event.preventDefault();

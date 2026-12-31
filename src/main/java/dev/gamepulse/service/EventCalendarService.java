@@ -3,6 +3,7 @@ package dev.gamepulse.service;
 import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import dev.gamepulse.domain.EventState;
 import dev.gamepulse.domain.GameEvent;
+import dev.gamepulse.domain.KoreanTime;
 import dev.gamepulse.repository.EventRepository;
 import org.springframework.stereotype.Service;
 
@@ -29,7 +30,7 @@ public class EventCalendarService {
 
     public Calendar calendar(String requested, Integer day, Long gameId, EventState state) {
         Instant now = clock.instant();
-        LocalDate today = now.atZone(GameEvent.SEOUL).toLocalDate();
+        LocalDate today = now.atZone(KoreanTime.ZONE).toLocalDate();
         YearMonth month;
         try {
             month = requested == null ? YearMonth.from(today) : YearMonth.parse(requested);

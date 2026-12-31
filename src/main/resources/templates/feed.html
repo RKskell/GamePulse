@@ -58,9 +58,9 @@
     <section class="official-topics" th:if="${endfield == true}" aria-label="공식 공지 분류">
         <p th:text="${noticeStatus}"></p>
         <nav aria-label="소식 필터">
-            <a th:href="@{${path}(q=${q})}" th:attr="aria-current=${officialTopic == null ? 'page' : null}">전체 소식</a>
+            <a th:href="@{${path}(q=${q},sourceCheck=${filters.sourceCheck},checkedThrough=${filters.checkedThrough})}" th:attr="aria-current=${officialTopic == null ? 'page' : null}">전체 소식</a>
             <a th:each="topic : ${T(dev.gamepulse.domain.NewsCategory).values()}"
-               th:href="@{${path}(q=${q},officialTopic=${topic.name()})}"
+               th:href="@{${path}(q=${q},officialTopic=${topic.name()},sourceCheck=${filters.sourceCheck},checkedThrough=${filters.checkedThrough})}"
                th:attr="aria-current=${officialTopic == topic ? 'page' : null}"
                th:text="${topic.name() == 'NEWS' ? '기타 공지' : topic.label()}"></a>
         </nav>
@@ -83,7 +83,7 @@
     </th:block>
 
     <th:block th:if="${section != 'favorites' or !games.isEmpty()}">
-        <form role="search" method="get" class="search" th:action="${path}">
+        <form id="news-search" role="search" method="get" class="search" th:action="${path}">
             <input type="hidden" name="officialTopic" th:if="${officialTopic != null}" th:value="${officialTopic.name()}">
             <select name="gameId" aria-label="게임 필터" th:if="${section == 'home'}">
                 <option value="">전체 게임</option>
@@ -99,9 +99,13 @@
             </label>
             <button type="submit">검색</button>
         </form>
+        <th:block th:if="${news != null}">
+            <details th:replace="~{source-check :: filter}"></details>
+        </th:block>
         <div class="caption">
-            <span th:text="${section == 'games' ? '게임 ' + games.size() + '개' : '최신순 · 한국 시간 (KST)'}"></span>
-            <a th:if="${!q.isEmpty() or gameId != null}" th:href="${path}">검색 초기화 ↺</a>
+            <span th:if="${section == 'games'}" th:text="|게임 ${games.size()}개|"></span>
+            <span th:if="${news != null}" th:text="${filters.reviewing() and !filters.uncheckedOnly() ? '확인일 오래된 순 · 한국 시간 (KST)' : '최신순 · 한국 시간 (KST)'}"></span>
+            <a th:if="${!q.isEmpty() or gameId != null or officialTopic != null or (filters != null and filters.reviewing())}" th:href="${path}">검색 초기화 ↺</a>
         </div>
         <th:block th:if="${section == 'games'}">
             <p class="empty" th:if="${games.isEmpty()}">일치하는 게임이 없습니다.</p>
@@ -119,7 +123,7 @@
         </th:block>
         <th:block th:if="${news != null}">
             <p class="empty" th:if="${news.isEmpty()}"
-               th:text="${q.isEmpty() and news.number == 0 ? '저장된 공지가 없습니다.' : '일치하는 공지가 없습니다.'}"></p>
+               th:text="${q.isEmpty() and news.number == 0 and !filters.reviewing() ? '저장된 공지가 없습니다.' : '일치하는 공지가 없습니다.'}"></p>
             <ul>
                 <li class="post" th:each="item : ${news}">
                     <span th:replace="~{fragments :: icon(${item.steamAppId})}"></span>
@@ -145,37 +149,14 @@
                             <p class="revision" th:unless="${item.previousTitle != null}"
                                th:text="|수정 감지 ${item.revisionCount}회 · ${item.revisedInSeoul()} · 링크 또는 분류 변경|"></p>
                         </th:block>
-                        <details class="source-check" th:if="${item.source == 'STEAM' or item.source == 'ENDFIELD_KR'}">
-                            <summary>
-                                <span th:if="${item.sourceCheck == null}">원문 상태 기록</span>
-                                <th:block th:if="${item.sourceCheck != null}">
-                                    <strong th:classappend="${item.sourceCheck.name() == 'VISIBLE' ? 'visible' : ''}"
-                                            th:text="${item.sourceCheck.label()}"></strong>
-                                    <span> · 직접 확인 </span>
-                                    <time th:datetime="${item.sourceCheckedAt}" th:text="${item.checkedInSeoul()}"></time>
-                                </th:block>
-                            </summary>
-                            <p><a class="more" th:href="${item.sourceUrl}" target="_blank" rel="noopener noreferrer">원문 열기 ↗</a>
-                                직접 본 결과를 기록하세요. 삭제 안내가 명시된 경우에만 ‘삭제 안내 표시’를 선택하세요.</p>
-                            <form method="post" th:action="@{/api/news/{id}/source-check(id=${item.id})}">
-                                <input type="hidden" name="revision" th:value="${item.revisionCount}">
-                                <select name="check" required th:aria-label="|${item.title} 원문 확인 결과|">
-                                    <option value="">확인 결과 선택</option>
-                                    <option th:each="state : ${T(dev.gamepulse.domain.SourceCheck).values()}"
-                                            th:value="${state.name()}" th:text="${state.label()}"></option>
-                                </select>
-                                <button type="submit">저장</button>
-                                <button type="submit" class="clear-check" formnovalidate th:if="${item.sourceCheck != null}">기록 지우기</button>
-                                <span role="status"></span>
-                            </form>
-                        </details>
+                        <details th:replace="~{source-check :: editor(${item})}"></details>
                     </div>
                 </li>
             </ul>
             <nav class="pager" aria-label="공지 페이지" th:if="${news.hasPrevious() or news.hasNext()}">
-                <a th:if="${news.hasPrevious()}" th:href="@{${path}(q=${q},gameId=${gameId},page=${news.number - 1},officialTopic=${officialTopic})}">← 이전</a>
+                <a th:if="${news.hasPrevious()}" th:href="@{${path}(q=${q},gameId=${gameId},page=${news.number - 1},officialTopic=${officialTopic},sourceCheck=${filters.sourceCheck},checkedThrough=${filters.checkedThrough})}">← 이전</a>
                 <span th:text="|${news.number + 1} 페이지|"></span>
-                <a th:if="${news.hasNext()}" th:href="@{${path}(q=${q},gameId=${gameId},page=${news.number + 1},officialTopic=${officialTopic})}">다음 →</a>
+                <a th:if="${news.hasNext()}" th:href="@{${path}(q=${q},gameId=${gameId},page=${news.number + 1},officialTopic=${officialTopic},sourceCheck=${filters.sourceCheck},checkedThrough=${filters.checkedThrough})}">다음 →</a>
             </nav>
         </th:block>
     </th:block>

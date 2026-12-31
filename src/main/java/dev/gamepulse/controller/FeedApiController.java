@@ -2,12 +2,13 @@ package dev.gamepulse.controller;
 
 import dev.gamepulse.domain.NewsCategory;
 import dev.gamepulse.domain.SourceCheck;
-
 import dev.gamepulse.dto.GameView;
+import dev.gamepulse.dto.NewsSearch;
 import dev.gamepulse.dto.NewsView;
-import dev.gamepulse.service.FavoriteService;
 import dev.gamepulse.service.AppStoreHistoryService;
+import dev.gamepulse.service.FavoriteService;
 import dev.gamepulse.service.FeedService;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Positive;
@@ -49,11 +50,10 @@ public class FeedApiController {
     @GetMapping("/news")
     public List<NewsView> news(@RequestParam(required = false) @Positive Long gameId,
                                @RequestParam(required = false) NewsCategory officialTopic,
-                               @RequestParam(defaultValue = "") @Size(max = 100) String q,
+                               @Valid @ModelAttribute NewsSearch filters,
                                @RequestParam(defaultValue = "false") boolean favoritesOnly,
-                               @RequestParam(defaultValue = "0") @Min(0) @Max(1000000) int page,
                                @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return feed.search(gameId, q, favoritesOnly, page, size, officialTopic).getContent();
+        return feed.search(gameId, filters, favoritesOnly, size, officialTopic).getContent();
     }
 
     @PostMapping("/news/{id}/source-check")
@@ -74,10 +74,9 @@ public class FeedApiController {
     @GetMapping("/games/{id}/news")
     public List<NewsView> gameNews(@PathVariable @Positive long id,
                                    @RequestParam(required = false) NewsCategory officialTopic,
-                                   @RequestParam(defaultValue = "") @Size(max = 100) String q,
-                                   @RequestParam(defaultValue = "0") @Min(0) @Max(1000000) int page,
+                                   @Valid @ModelAttribute NewsSearch filters,
                                    @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return feed.search(id, q, false, page, size, officialTopic).getContent();
+        return feed.search(id, filters, false, size, officialTopic).getContent();
     }
 
     @GetMapping("/favorites")

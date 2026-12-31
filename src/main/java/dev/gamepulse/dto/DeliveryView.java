@@ -1,8 +1,8 @@
 package dev.gamepulse.dto;
 
+import dev.gamepulse.domain.KoreanTime;
+
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 
 public record DeliveryView(long gameId, String gameName, String title, String sourceUrl,
                            Status status, int attempts, Instant collectedAt, Instant attemptedAt,
@@ -22,10 +22,7 @@ public record DeliveryView(long gameId, String gameName, String title, String so
         }
     }
 
-    private static final DateTimeFormatter KST = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm")
-            .withZone(ZoneId.of("Asia/Seoul"));
-
     public String seoul(Instant instant) {
-        return KST.format(instant);
+        return KoreanTime.format(instant);
     }
 }

@@ -14,6 +14,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -62,12 +63,13 @@ public class RequestErrorHandler {
         return error(request, HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다.");
     }
 
-    @ExceptionHandler({HandlerMethodValidationException.class, MethodArgumentTypeMismatchException.class,
-            MissingServletRequestParameterException.class, GameNotFoundException.class})
+    @ExceptionHandler({HandlerMethodValidationException.class, MethodArgumentNotValidException.class,
+            MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class,
+            GameNotFoundException.class})
     public Object handle(Exception exception, HttpServletRequest request) {
         boolean missing = exception instanceof GameNotFoundException;
         HttpStatus status = missing ? HttpStatus.NOT_FOUND : HttpStatus.BAD_REQUEST;
-        String message = missing ? exception.getMessage() : "검색어 길이, 게임 번호와 페이지 범위를 확인해 주세요.";
+        String message = missing ? exception.getMessage() : "검색어, 게임 번호, 페이지 범위와 필터 조건을 확인해 주세요.";
         return error(request, status, message);
     }
 

@@ -38,11 +38,16 @@ public interface NewsRepository extends Repository<NewsItem, Long> {
             where (:gameId is null or g.id = :gameId)
               and (:officialTopic is null or locate(:officialTopic, n.officialTopics) > 0)
               and (:q = '' or locate(lower(:q), lower(n.title)) > 0)
+              and (:uncheckedOnly = false or (n.source in ('STEAM', 'ENDFIELD_KR') and n.sourceCheck is null))
+              and (:result is null or n.sourceCheck = :result)
+              and (:exclusiveEnd is null or n.sourceCheckedAt < :exclusiveEnd)
               and (:favoritesOnly = false or exists
                    (select f.gameId from FavoriteGame f where f.gameId = g.id))
-            order by n.publishedAt desc, n.id desc
+            order by case when :result is not null or :exclusiveEnd is not null then n.sourceCheckedAt end asc,
+                     n.publishedAt desc, n.id desc
             """)
-    Slice<NewsView> search(Long gameId, String q, boolean favoritesOnly, String officialTopic, Pageable pageable);
+    Slice<NewsView> search(Long gameId, String q, boolean favoritesOnly, String officialTopic,
+                           boolean uncheckedOnly, SourceCheck result, Instant exclusiveEnd, Pageable pageable);
 
     @Query("select n.externalId from NewsItem n where n.game.id = ?1 and n.source = ?2 and n.externalId in ?3")
     List<String> existingIds(long gameId, String source, List<String> ids);

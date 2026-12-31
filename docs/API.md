@@ -7,11 +7,11 @@
 | GET | `/api/games` | `q` | 200 · 이름순 게임 배열 |
 | GET | `/api/games/{id}` | — | 200 · 게임 한 건 |
 | GET | `/api/events` | `month`, `day`, `gameId`, `state` | 200 · 해당 기간과 겹치는 일정 배열 |
-| GET | `/api/news` | `q`, `gameId`, `favoritesOnly`, `officialTopic`, `page`, `size` | 200 · 공지 배열 |
+| GET | `/api/news` | `q`, `gameId`, `favoritesOnly`, `officialTopic`, `sourceCheck`, `checkedThrough`, `page`, `size` | 200 · 공지 배열 |
 | POST | `/api/news/{id}/source-check` | `revision`, `check` | 204 · 직접 확인 결과 저장 |
 | DELETE | `/api/news/{id}/source-check` | `revision` | 204 · 직접 확인 결과 초기화 |
 | GET | `/api/trailers` | `q`, `gameId`, `favoritesOnly` | 200 · 트레일러 배열 |
-| GET | `/api/games/{id}/news` | `q`, `officialTopic`, `page`, `size` | 200 · 해당 게임 공지 배열 |
+| GET | `/api/games/{id}/news` | `q`, `officialTopic`, `sourceCheck`, `checkedThrough`, `page`, `size` | 200 · 해당 게임 공지 배열 |
 | GET | `/api/games/{id}/ios-versions` | — | 200 · 한국 iOS 자동 수집 기록과 수동 확인 자료 |
 | GET | `/api/favorites` | — | 200 · 관심 게임 배열 |
 | POST | `/api/favorites/{gameId}` | — | 204 · 관심 등록 |
@@ -68,6 +68,12 @@ Steam과 엔드필드 공식 공지의 최신 수동 확인 결과다. `sourceCh
 | NOT_FOUND | 페이지를 찾을 수 없음 |
 | RESTRICTED | 로그인 등 접근 제한 |
 | UNREACHABLE | 연결 실패 |
+
+두 공지 조회 API에서 `sourceCheck`로 위 결과 중 하나를 선택하고, `checkedThrough`로 마지막 확인일의 상한을 정할 수 있다. 두 조건은 따로 사용하거나 조합한다. 결과는 확인 시각이 오래된 순이며 동률이면 게시 시각, 공지 ID 내림차순이다.
+
+- `GET /api/news?sourceCheck=UNREACHABLE&checkedThrough=2026-12-31`은 한국 시간으로 12월 31일까지 마지막으로 연결 실패를 기록한 글을 반환한다. 날짜는 1900~9998년의 유효한 YYYY-MM-DD 형식이다.
+- `GET /api/news?sourceCheck=UNCHECKED`는 기록이 없는 Steam·엔드필드 공식 공지만 최신순으로 조회한다. 이 값은 조회 전용이며 날짜와 함께 지정하거나 저장하면 400이다.
+- 둘 다 생략하면 App Store를 포함한 기존 게시일 최신순을 유지한다. 잘못된 결과 코드와 날짜는 400이다.
 
 예를 들어 위 공지의 직접 확인 결과는 `POST /api/news/42/source-check?revision=1&check=VISIBLE`로 저장하고 `DELETE /api/news/42/source-check?revision=1`로 지운다. 공지와 알림 이력은 보존한다. `revision`에는 화면을 열었을 때 받은 `revisionCount`를 전달한다. 같은 공지 버전에서는 마지막으로 저장한 결과가 남는다.
 

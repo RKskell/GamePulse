@@ -1,5 +1,6 @@
 package dev.gamepulse;
 
+import dev.gamepulse.domain.SourceCheck;
 import dev.gamepulse.external.SteamNewsClient;
 import dev.gamepulse.repository.NewsRepository;
 import dev.gamepulse.service.FeedService;
@@ -113,6 +114,77 @@ class BrowseIntegrationTest {
         mvc.perform(get("/?q=Patch&gameId={id}&page=1", cs))
                 .andExpect(content().string(containsString("Patch 100%")))
                 .andExpect(content().string(not(containsString("Patch 20"))));
+    }
+
+    @Test
+    void filtersByLastObservationThroughTheWholeKoreanDayBeforePaging() throws Exception {
+        var items = feed.search(cs, "", false, 0, 20).getContent();
+        long latest = items.getFirst().id();
+        long earlier = items.getLast().id();
+        news.recordSourceCheck(latest, 0, SourceCheck.UNREACHABLE, Instant.parse("2026-12-31T15:00:00Z"));
+        news.recordSourceCheck(earlier, 0, SourceCheck.UNREACHABLE, Instant.parse("2026-12-31T14:59:59.999999Z"));
+        news.recordSourceCheck(feed.search(dota, "", false, 0, 20).getContent().getFirst().id(), 0,
+                SourceCheck.VISIBLE, Instant.parse("2026-12-28T00:00:00Z"));
+        mvc.perform(get("/api/news?checkedThrough=2026-12-31"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].sourceCheck").value("VISIBLE"))
+                .andExpect(jsonPath("$[1].id").value(earlier));
+        mvc.perform(get("/api/news?sourceCheck=UNREACHABLE&size=1&page=1"))
+                .andExpect(jsonPath("$[0].id").value(latest));
+        mvc.perform(get("/api/games/{id}/news?checkedThrough=2026-12-31&sourceCheck=UNREACHABLE", cs))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(earlier));
+        mvc.perform(post("/games/{id}/favorite", cs).param("enabled", "true").param("sourceCheck", "UNREACHABLE")
+                        .param("checkedThrough", "2026-12-31"))
+                .andExpect(redirectedUrl("/games/" + cs + "?sourceCheck=UNREACHABLE&checkedThrough=2026-12-31"));
+        mvc.perform(get("/favorites?checkedThrough=2026-12-31&q=Patch"))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("Patch 100%")))
+                .andExpect(content().string(not(containsString("Patch 20"))));
+        mvc.perform(get("/api/news?gameId={id}", cs)).andExpect(jsonPath("$[0].id").value(latest))
+                .andExpect(jsonPath("$[0].sourceCheckedAt").value("2026-12-31T15:00:00Z"));
+    }
+
+    @Test
+    void uncheckedIsOnlyForSupportedLinksAndCannotBeRecordedAsAnObservation() throws Exception {
+        long game = feed.games("엔드필드").getFirst().id();
+        news.insertNews(game, "APP_STORE_KR", "v1", "Version", "https://example.org/store",
+                Instant.now(), Instant.now(), null, false);
+        news.insertNews(game, "ENDFIELD_KR", "10", "Event", "https://example.org/event",
+                Instant.now(), Instant.now(), "EVENT", false);
+        mvc.perform(get("/api/games/{id}/news?sourceCheck=UNCHECKED", game))
+                .andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].source").value("ENDFIELD_KR"));
+        mvc.perform(get("/games/{id}?sourceCheck=UNCHECKED&officialTopic=EVENT", game))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("sourceCheck=UNCHECKED")))
+                .andExpect(content().string(containsString("원문 상태 기록")));
+        long id = feed.search(game, "Event", false, 0, 20).getContent().getFirst().id();
+        mvc.perform(post("/api/news/{id}/source-check?revision=0&check=UNCHECKED", id))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post("/api/news/{id}/source-check?revision=0&check=VISIBLE", id))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/news?sourceCheck=UNCHECKED&officialTopic=EVENT"))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void rejectsInvalidCheckNamesDatesAndConflictingFilters() throws Exception {
+        for (String query : new String[]{"sourceCheck=BAD", "checkedThrough=2026-02-29",
+                "checkedThrough=9999-12-31", "sourceCheck=UNCHECKED&checkedThrough=2026-01-01", "page=-1"}) {
+            mvc.perform(get("/api/news?" + query)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400));
+            mvc.perform(get("/?" + query)).andExpect(status().isBadRequest()).andExpect(view().name("error"));
+        }
+        mvc.perform(get("/api/news?sourceCheck=&checkedThrough=")).andExpect(jsonPath("$.length()").value(3));
+    }
+
+    @Test
+    void reviewFiltersSurvivePageLinks() throws Exception {
+        for (int i = 4; i < 24; i++) insert(cs, i, "Patch " + i);
+        for (var item : feed.search(cs, "Patch", false, 0, 30)) {
+            news.recordSourceCheck(item.id(), 0, SourceCheck.VISIBLE, Instant.parse("2026-12-29T00:00:00Z"));
+        }
+        mvc.perform(get("/?gameId={id}&q=Patch&sourceCheck=VISIBLE&checkedThrough=2026-12-31", cs))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("page=1")))
+                .andExpect(content().string(containsString("sourceCheck=VISIBLE&amp;checkedThrough=2026-12-31")))
+                .andExpect(content().string(containsString("확인일 오래된 순")));
     }
 
     @Test

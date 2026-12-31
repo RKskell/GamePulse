@@ -84,6 +84,17 @@ h2 { font-size: 17px; margin-top: 5px; font-weight: 600; }
 .source:hover .link { color: inherit; }
 .revision { margin-top: 8px; color: #ffce85; font-size: 13px; }
 .revision summary { width: fit-content; cursor: pointer; }
+.review { margin-top: 14px; font-size: 14px; color: var(--muted); }
+.review summary { cursor: pointer; width: fit-content; }
+.review summary:hover, .review summary span { color: var(--accent); }
+.review-fields { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 14px 0 8px; }
+.review-fields label { display: grid; gap: 5px; flex: 1 1 220px; min-width: 0; }
+.review-fields select, .review-fields input { color: white; width: 100%; min-height: 42px; }
+.review-fields input { border: 1px solid var(--line); border-radius: 9px; padding: 0 12px; background: var(--panel); }
+.review-fields input:focus { border-color: var(--accent); }
+.review-fields input:disabled { opacity: .45; }
+.review-fields .more { padding-block: 11px; }
+.review p { font-size: 13px; }
 .source-check { margin-top: 8px; font-size: 13px; color: var(--muted); line-height: 1.6; }
 .source-check summary { cursor: pointer; width: fit-content; }
 .source-check summary:hover, .source-check strong.visible { color: var(--accent); }
