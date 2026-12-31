@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -45,6 +46,7 @@ class CollectionStatusIntegrationTest {
     private static final Instant NOW = Instant.parse("2026-12-28T23:20:00Z");
     private static final Duration HOUR = Duration.ofHours(1);
     @Autowired CollectionStatusRepository results;
+    @Autowired JdbcTemplate db;
     @Autowired CollectionMonitor monitor;
     @Autowired NewsCollectionService collector;
     @Autowired FeedService feed;
@@ -180,6 +182,74 @@ class CollectionStatusIntegrationTest {
         mvc.perform(get("/collections?state=bad")).andExpect(status().isBadRequest()).andExpect(view().name("error"));
         mvc.perform(get("/api/collections?state=bad")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @Test
+    void groupsConsecutiveFailuresAndClosesOnlyOnSuccessOfSameInput() throws Exception {
+        long game = feed.games("엔드필드").getFirst().id();
+        when(clock.instant()).thenReturn(NOW);
+        assertThat(monitor.run(game, ENDFIELD_ALERTS, () -> { throw new IOException("unpublished-feed"); }))
+                .isEqualTo(-1);
+        when(clock.instant()).thenReturn(NOW.plusSeconds(60));
+        monitor.run(game, ENDFIELD_ALERTS, () -> -1);
+        monitor.run(game, ENDFIELD_LOCAL, () -> 0);
+        String api = "/api/collections/history";
+        mvc.perform(get(api + "?state=OPEN")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].state").value("OPEN"))
+                .andExpect(jsonPath("$.items[0].failureCount").value(2))
+                .andExpect(jsonPath("$.items[0].firstFailedAt").value(NOW.toString()))
+                .andExpect(jsonPath("$.items[0].lastFailedAt").value(NOW.plusSeconds(60).toString()))
+                .andExpect(content().string(not(containsString("unpublished-feed"))));
+        when(clock.instant()).thenReturn(NOW.plusSeconds(120), NOW.plusSeconds(125));
+        monitor.run(game, ENDFIELD_ALERTS, () -> 0);
+        results.success(game, ENDFIELD_ALERTS, NOW.plusSeconds(130), NOW.plusSeconds(132), 1);
+        results.failure(game, ENDFIELD_ALERTS, NOW.plusSeconds(140));
+        results.failure(game, ENDFIELD_LOCAL, NOW.plusSeconds(150));
+        when(clock.instant()).thenReturn(NOW.plusSeconds(160));
+        mvc.perform(get(api + "?gameId={id}&source=ENDFIELD_ALERTS&size=1", game))
+                .andExpect(jsonPath("$.items[0].failureCount").value(1))
+                .andExpect(jsonPath("$.items[0].state").value("OPEN"))
+                .andExpect(jsonPath("$.hasNext").value(true));
+        mvc.perform(get(api + "?gameId={id}&source=ENDFIELD_ALERTS&size=1&page=1", game))
+                .andExpect(jsonPath("$.items[0].state").value("RECOVERED"))
+                .andExpect(jsonPath("$.items[0].recoveredAt").value(NOW.plusSeconds(125).toString()))
+                .andExpect(jsonPath("$.hasNext").value(false));
+        mvc.perform(get("/collections/history?gameId={id}&source=ENDFIELD_ALERTS&state=RECOVERED", game))
+                .andExpect(status().isOk()).andExpect(content().string(containsString("2026.12.29 08:22")))
+                .andExpect(content().string(containsString("2회")));
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM notification_deliveries", Integer.class)).isZero();
+    }
+
+    @Test
+    void keepsOpenIncidentsAndExpiresOnlyThoseRecoveredOverThirtyDaysAgo() throws Exception {
+        long game = feed.games("Counter").getFirst().id();
+        Instant cutoff = NOW.minus(Duration.ofDays(30));
+        Instant old = cutoff.minusSeconds(60);
+        for (int seconds : new int[]{-1, 0}) {
+            results.failure(game, STEAM, old);
+            results.success(game, STEAM, old, cutoff.plusSeconds(seconds), 0);
+        }
+        results.failure(feed.games("Dota").getFirst().id(), STEAM, old);
+        when(clock.instant()).thenReturn(NOW);
+        mvc.perform(get("/api/collections/history?state=RECOVERED"))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].recoveredAt").value(cutoff.toString()));
+        results.success(game, STEAM, NOW, NOW, 0);
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM collection_incidents", Integer.class)).isEqualTo(2);
+        mvc.perform(get("/api/collections/history?state=OPEN")).andExpect(jsonPath("$.items.length()").value(1));
+    }
+
+    @Test
+    void validatesHistoryQueriesAndSupportsEmptyResults() throws Exception {
+        when(clock.instant()).thenReturn(NOW);
+        mvc.perform(get("/collections/history")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("표시할 수집 실패·복구 이력이 없습니다.")));
+        mvc.perform(get("/api/collections/history?gameId=999999")).andExpect(status().isNotFound());
+        for (String invalid : List.of("gameId=0", "source=BAD", "state=FAILED", "page=-1", "size=101")) {
+            mvc.perform(get("/api/collections/history?" + invalid)).andExpect(status().isBadRequest());
+        }
+        mvc.perform(get("/collections/history?state=BAD")).andExpect(status().isBadRequest());
     }
 
     @Test

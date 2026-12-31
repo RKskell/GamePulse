@@ -102,8 +102,10 @@ public class DeliveryRepository {
 
     public void cancelForGame(long gameId) {
         jdbc.update("""
-                UPDATE notification_deliveries SET status = 'CANCELLED', next_attempt_at = NULL
-                WHERE status IN ('PENDING','FAILED') AND next_attempt_at IS NOT NULL
+                UPDATE notification_deliveries
+                SET retry_cancelled = TRUE, next_attempt_at = NULL,
+                    status = CASE WHEN status = 'SENDING' THEN 'SENDING' ELSE 'CANCELLED' END
+                WHERE (status = 'SENDING' OR (status IN ('PENDING','FAILED') AND next_attempt_at IS NOT NULL))
                   AND (event_game_id = ? OR news_item_id IN (SELECT id FROM news_items WHERE game_id = ?))
                 """, gameId, gameId);
     }
@@ -188,11 +190,15 @@ public class DeliveryRepository {
 
     public void finish(Delivery delivery, String status, String error, Instant sentAt, Instant retryAt,
                        Instant rateLimitUntil) {
+        // Unfollowing during the HTTP request cancels any future retry, not the observed outcome.
         int updated = jdbc.update("""
                 UPDATE notification_deliveries
-                SET status = ?, last_error = ?, sent_at = ?, next_attempt_at = ?, rate_limit_until = ?
+                SET status = CASE WHEN retry_cancelled AND ? THEN 'CANCELLED' ELSE ? END,
+                    last_error = ?, sent_at = ?, next_attempt_at = CASE WHEN retry_cancelled THEN NULL ELSE ? END,
+                    rate_limit_until = ?
                 WHERE id = ? AND status = 'SENDING' AND attempt_count = ?
-                """, status, error, utc(sentAt), utc(retryAt), utc(rateLimitUntil), delivery.id(), delivery.attempt());
+                """, retryAt != null, status, error, utc(sentAt), utc(retryAt), utc(rateLimitUntil),
+                delivery.id(), delivery.attempt());
         if (updated != 1) {
             throw new IllegalStateException("Delivery was not in progress");
         }

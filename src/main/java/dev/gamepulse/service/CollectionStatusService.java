@@ -1,6 +1,7 @@
 package dev.gamepulse.service;
 
 import dev.gamepulse.domain.CollectionSource;
+import dev.gamepulse.dto.CollectionIncident;
 import dev.gamepulse.dto.CollectionView;
 import dev.gamepulse.dto.CollectionView.State;
 import dev.gamepulse.dto.GameView;
@@ -77,6 +78,15 @@ public class CollectionStatusService {
         this.steam = new Schedule(steamEnabled, steamInterval);
         this.store = new Schedule(storeEnabled, storeInterval);
         this.endfield = new Schedule(endfieldEnabled, endfieldInterval);
+    }
+
+    public record History(List<CollectionIncident> items, int page, boolean hasNext) {}
+
+    public History history(Long gameId, CollectionSource source, CollectionIncident.State state, int page, int size) {
+        if (gameId != null) feed.game(gameId);
+        var items = results.history(gameId, source, state, clock.instant(), size + 1, page * size);
+        boolean hasNext = items.size() > size;
+        return new History(hasNext ? items.subList(0, size) : items, page, hasNext);
     }
 
     public List<CollectionView> list() {

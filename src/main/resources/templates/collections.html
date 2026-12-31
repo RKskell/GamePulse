@@ -15,7 +15,10 @@
             <h1>공지 수집 상태</h1>
             <small>최근에 끝난 수집 기준 · 한국 시간 (KST)</small>
         </div>
-        <a class="more" th:href="@{/collections(state=${selected})}">새로고침 ↻</a>
+        <div class="history-links">
+            <a class="more" href="/collections/history">실패·복구 이력</a>
+            <a class="more" th:href="@{/collections(state=${selected})}">새로고침 ↻</a>
+        </div>
     </div>
     <nav class="status-filters" aria-label="수집 상태 필터">
         <a th:each="filter : ${filters}" th:href="@{/collections(state=${filter})}"
@@ -45,7 +48,9 @@
         <tr th:each="row : ${rows}">
             <th scope="row">
                 <a th:href="@{/games/{id}(id=${row.gameId})}" th:text="${row.gameName}"></a>
-                <small th:text="${row.source.label()}"></small>
+                <small><span th:text="${row.source.label()}"></span> ·
+                    <a class="more" th:href="@{/collections/history(gameId=${row.gameId},source=${row.source})}"
+                       th:aria-label="|${row.gameName} ${row.source.label()} 실패·복구 이력|">이력</a></small>
                 <small th:if="${row.latestOnly()}"><a class="more" th:href="@{/games/{id}#ios-versions(id=${row.gameId})}">최신 1건 조회 · 버전 기록 →</a></small>
             </th>
             <td>

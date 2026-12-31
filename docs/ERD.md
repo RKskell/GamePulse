@@ -35,6 +35,17 @@ erDiagram
         int consecutive_failures
         int added_count
     }
+    collection_status ||--o{ collection_incidents : "출처별 연속 실패"
+    collection_incidents {
+        bigint id PK
+        bigint game_id FK
+        varchar source FK
+        datetime first_failed_at
+        datetime last_failed_at
+        int failure_count
+        datetime recovered_at
+        tinyint open_marker
+    }
     games ||--o{ official_feed_state : "공식 공지 입력별 동기화"
     official_feed_state {
         bigint game_id PK,FK
@@ -65,6 +76,7 @@ erDiagram
         varchar event_key FK
         datetime deadline_at
         datetime event_queued_at
+        boolean retry_cancelled
         varchar destination_key
         varchar status "PENDING, SENDING, SENT, FAILED, UNKNOWN, CANCELLED"
         int attempt_count
@@ -110,6 +122,8 @@ erDiagram
 ```
 
 - [V15](../src/main/resources/db/migration/V15__game_events.sql)는 엔드필드 아시아 서버의 [버전 공지](https://endfield.gryphline.com/ko-kr/news/0740), [선물 정리 이벤트](https://endfield.gryphline.com/ko-kr/news/1318), [사전 예약](https://endfield.gryphline.com/ko-kr/news/8984)에서 직접 확인한 회차를 담는다. 공지 한 건에 여러 회차가 있어 게임과 회차 키를 묶어 식별한다. 한 회차의 일정이 바뀌면 같은 키로 수정한다. 시작 시각과 서버 날짜 중 하나, 종료 시각과 종료 조건 중 하나를 기록한다.
+- [V19](../src/main/resources/db/migration/V19__cancel_discord_retry.sql)의 `retry_cancelled`는 관심 해제 시 발송 중인 요청이 재시도를 예약하지 못하도록 한다. 이미 전송한 요청의 성공 여부와 요청 제한 시간은 보존한다.
+- [V18](../src/main/resources/db/migration/V18__collection_incidents.sql)은 게임·출처·`open_marker`를 유일하게 유지한다. 미복구는 1, 복구 완료는 NULL이므로 여러 번 복구된 뒤에도 미복구 행은 같은 출처에 최대 한 건이다. 입력 주소, 응답 본문과 예외 내용은 이력에 저장하지 않는다.
 - [V17](../src/main/resources/db/migration/V17__event_reminders.sql)은 하나의 발송 기록이 공지 또는 이벤트 중 하나만 가리키도록 제한한다. 마감 알림은 게임·회차·종료 시각·발송 대상 조합을 유일하게 유지한다. 종료가 변경되어도 기존 기록의 종료 시각은 보존한다.
 - [V16](../src/main/resources/db/migration/V16__event_revision.sql)은 모든 일정에 `revision`을 0으로 초기화한다. 수정·취소·복구에 성공할 때마다 1씩 올린다. 공지의 `revision_count`와 독립적으로 관리한다. 취소한 일정도 기존 게임과 회차 키를 유지한다.
 - V12의 `app_store_history`에는 [엔드필드](https://apps.apple.com/kr/app/id6752642477), [원신](https://apps.apple.com/kr/app/id1517783697), [붕괴: 스타레일](https://apps.apple.com/kr/app/id1599719154), [명조](https://apps.apple.com/kr/app/id6475033368)의 한국 스토어에서 직접 확인한 버전 번호와 표시일 일부를 담았다. 앱 번호와 버전 번호가 복합 기본 키다. 날짜에는 시각이나 시간대를 덧붙이지 않는다. 추후 보완은 새 마이그레이션으로 추가한다.

@@ -18,6 +18,7 @@
 | DELETE | `/api/favorites/{gameId}` | — | 204 · 관심 해제 |
 | GET | `/api/health` | — | 200 · DB 조회 및 알림 집계 |
 | GET | `/api/collections` | `state` | 200 · 게임과 입력별 최근 공지 수집 결과 |
+| GET | `/api/collections/history` | `gameId`, `source`, `state`, `page`, `size` | 200 · 연속 실패와 복구 이력 |
 | GET | `/api/notifications/deadlines` | `hours` | 200 · 관심 게임의 마감 알림 대상과 사유 |
 | GET | `/api/notifications/deliveries` | `gameId`, `status`, `page`, `size` | 200 · 발송 결과와 다음 페이지 여부 |
 
@@ -173,6 +174,15 @@ YouTube Data API로 조회한 영상은 게시 시각 내림차순, 직접 선�
 - `lastAttemptAt`은 마지막으로 끝난 작업의 시작 시각, `lastSuccessAt`은 마지막 성공 시각이다. 둘 다 UTC이며 기록이 없으면 `null`이다. `consecutiveFailures`는 연속 실패 횟수다.
 - `addedCount`는 마지막 작업에서 새로 저장한 공지 수다. 중복만 있으면 0이고 작업 실패나 기록 부재 시 `null`이다. 설정을 끄더라도 이전 결과는 보존한다.
 - `recoveryPending`은 Steam에서 확인할 이전 구간이 DB에 남아 있는지 나타낸다. 마지막 시도가 `SUCCESS`여도 값이 `true`라면 추가 복구가 필요하다. 다른 출처에서는 `false`다.
+
+## 수집 실패·복구 이력
+
+`GET /api/collections/history?source=STEAM&state=RECOVERED&page=0&size=20`은 최근 30일 안에 복구된 Steam 수집 실패를 마지막 실패 시도 최신순으로 반환한다. [이력 화면](http://127.0.0.1:8080/collections/history)에서도 같은 조건을 사용할 수 있다.
+
+- `gameId`와 `source`는 수집 상태와 같은 값이다. `state`는 미복구 `OPEN`, 복구 완료 `RECOVERED` 중 하나다. 생략하면 두 상태를 함께 조회한다. 미복구 이력에는 기한이 없다.
+- 응답은 `items`, `page`, `hasNext`로 구성한다. 페이지는 0부터 1,000,000까지, 크기는 1~100이며 기본 20건이다. 잘못된 값은 400, 없는 게임은 404다.
+- 각 항목은 `gameId`, `gameName`, `source`, `state`, `firstFailedAt`, `lastFailedAt`, `failureCount`, `recoveredAt`을 담는다. 실패 시각은 실패한 시도의 시작 시각이고 복구 시각은 다음 성공의 완료 시각이다. 모두 UTC다.
+- 미복구 상태는 `recoveredAt`이 null이다. 이력 기능 도입 전에 여러 번 연속 실패한 경우 첫 시각을 알 수 없어 `firstFailedAt`도 null일 수 있다. 지연이나 미설정만으로는 이력이 생성되지 않는다.
 
 ## 이벤트 마감 알림 미리보기
 

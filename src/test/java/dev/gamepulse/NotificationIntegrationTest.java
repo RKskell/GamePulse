@@ -171,6 +171,34 @@ class NotificationIntegrationTest {
     }
 
     @Test
+    void removingFavoriteDuringPostCancelsRetryEvenAfterRefollowing() {
+        queueOne();
+        when(discord.send(any(), any(), any())).thenAnswer(invocation -> {
+            favorites.setFavorite(gameId, false);
+            favorites.setFavorite(gameId, true);
+            return new Result(RETRY, "HTTP_429", 90);
+        });
+        sender.dispatchNext();
+        assertThat(state()).isEqualTo("CANCELLED");
+        assertThat(deliveries.summary(NOW).scheduled()).isZero();
+        assertThat(deliveries.limited("discord-test", NOW.plusSeconds(89))).isTrue();
+        when(clock.instant()).thenReturn(NOW.plusSeconds(91));
+        sender.dispatchNext();
+        verify(discord, times(1)).send(any(), any(), any());
+    }
+
+    @Test
+    void removingFavoriteDuringSuccessfulPostPreservesTheSentResult() {
+        queueOne();
+        when(discord.send(any(), any(), any())).thenAnswer(invocation -> {
+            favorites.setFavorite(gameId, false);
+            return OK;
+        });
+        sender.dispatchNext();
+        assertThat(state()).isEqualTo("SENT");
+    }
+
+    @Test
     void temporaryFailuresBackOffAndStopAfterThreeAttempts() {
         queueOne();
         when(discord.send(any(), any(), any())).thenReturn(new Result(RETRY, "HTTP_503", 0));

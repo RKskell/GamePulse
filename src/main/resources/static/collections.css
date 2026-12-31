@@ -1,4 +1,7 @@
-.heading { flex-wrap: nowrap; }
+.heading { flex-wrap: wrap; }
+.history-links, .history-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.history-filters select { flex: 1 1 160px; min-width: 0; }
+.history-filters select:first-child { flex: 2 1 220px; }
 .heading .more { white-space: nowrap; font-size: 14px; }
 .status-filters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
 .status-filters a { display: flex; align-items: center; justify-content: space-between; gap: 8px;

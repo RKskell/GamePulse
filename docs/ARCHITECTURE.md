@@ -57,6 +57,7 @@ stateDiagram-v2
 - [설정 화면](../src/main/resources/templates/notifications.html)은 관심 등록과 독립적으로 게임별 분류를 저장한다. `POST /settings/notifications/{gameId}`에서 `SAVE`는 선택한 분류를 저장하고 `RESET`은 기본값으로 복원한다. 설정 변경은 해당 게임 행을 잠그고 수행한다. 외부 출처의 브라우저 쓰기 요청을 차단한다.
 - [NotificationPreferences](../src/main/java/dev/gamepulse/service/NotificationPreferences.java)는 게임별 선택이 없으면 `DISCORD_CATEGORIES`를 쓴다. 직접 저장한 선택이 환경변수의 기본값을 대체한다. 선택을 모두 해제해 저장하면 이 게임의 신규 예약이 중지된다. 관심 해제 시에도 분류 설정은 남는다.
 - [NewsBatchService](../src/main/java/dev/gamepulse/service/NewsBatchService.java)는 첫 수집 여부와 Discord 대상, 관심 등록을 검사한 후 게임별 규칙을 한 번 읽는다. 선택한 주제가 여러 개 일치해도 공지 하나를 한 번만 예약한다. 분류 변경은 기존 대기 건과 과거 공지에 영향을 주지 않는다.
+- 관심 해제 시 [발송 저장소](../src/main/java/dev/gamepulse/repository/DeliveryRepository.java)는 대기 건을 취소하고, 전송 중인 건에는 재시도 취소를 표시한다. 이후 재등록하더라도 해당 요청의 재시도는 만들지 않는다. 성공·결과 불명 등 응답 자체와 대상별 요청 제한 시간은 유지한다.
 - 미리보기는 최근 최대 20건에 선택한 분류를 적용한다. 실제 발송이나 예약은 실행하지 않는다. [발송 결과](API.md)는 재시도 예정 시각이 남은 실패를 `RETRY`로 표시하며 원래 DB 상태와 발송 로직을 바꾸지 않는다.
 
 ## 공지 수정 반영
@@ -104,6 +105,7 @@ Discord와 마감 알림을 모두 켰을 때 발송기는 공지 대기열에 �
 ## 운영 경계
 
 - 공지 수집기는 게임과 입력별로 `CollectionMonitor`를 호출한다. 외부 조회와 공지 저장이 끝난 후 상태를 별도로 기록한다. 수집 실패 시 기존 성공 시각을 유지하고 상태 저장 장애로 공지를 다시 처리하지 않는다.
+- [수집 상태 저장소](../src/main/java/dev/gamepulse/repository/CollectionStatusRepository.java)는 최신 상태와 실패·복구 이력을 한 트랜잭션으로 갱신한다. 같은 게임과 출처의 연속 실패는 한 행에 누적하며 다음 성공이 신규 공지 0건이어도 복구로 기록한다. 복구 후 30일이 지나면 조회에서 제외하고 다음 수집 성공 시 정리한다. 미복구 기록은 설정을 꺼도 남는다.
 - `/collections`와 `/api/collections`는 현재 설정과 DB의 최근 완료 결과를 함께 읽는다. 게임 목록 조회나 DB 자체가 중단되면 실패 횟수를 기록하지 못할 수 있다. 복구 후 지연 표시와 앱 로그를 함께 확인한다.
 - [수집 상태 서비스](../src/main/java/dev/gamepulse/service/CollectionStatusService.java)는 요청마다 같은 시각을 기준으로 각 입력의 상태를 판정한다. 화면의 필터별 건수와 표는 한 번 조회한 전체 목록에서 계산한다. API도 같은 조건을 적용한다. 실패 이력이 있어도 현재 꺼져 있거나 설정되지 않은 입력은 실패·지연 집계에서 제외한다.
 
