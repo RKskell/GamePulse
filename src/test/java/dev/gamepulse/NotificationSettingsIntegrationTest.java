@@ -171,9 +171,44 @@ class NotificationSettingsIntegrationTest {
         mvc.perform(get(RESULTS + "?gameId=" + dota)).andExpect(jsonPath("$.items.length()").value(0));
         mvc.perform(get(SETTINGS + "/history")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("다음 시도 예정 2026.12.29 10:00")))
+                .andExpect(content().string(containsString("원인 미확인")))
                 .andExpect(content().string(containsString("발송 2026.12.29 10:00")))
                 .andExpect(content().string(not(containsString("private-destination"))))
                 .andExpect(content().string(not(containsString("secret-error"))));
+        verify(discord, times(4)).send(any(), any(), any());
+    }
+
+    @Test
+    void historyExplainsFailuresWithoutRetryingUnconfirmedMessages() throws Exception {
+        favorites.setFavorite(cs, true);
+        batches.storeSteam(cs, List.of());
+        batches.storeSteam(cs, List.of(article(1, "Patch 1"), article(2, "Patch 2"), article(3, "Patch 3")));
+        when(discord.send(any(), any(), any())).thenReturn(new Result(FAILED, "HTTP_404", 0),
+                new Result(UNKNOWN, "RESPONSE_UNCONFIRMED", 0), new Result(RETRY, "HTTP_429", 90));
+        for (int i = 0; i < 3; i++) sender.dispatchNext();
+
+        mvc.perform(get(RESULTS)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].issue.reason").value("Discord 요청 제한"))
+                .andExpect(jsonPath("$.items[0].issue.action").value(containsString("다음 시도 예정 시각")))
+                .andExpect(jsonPath("$.items[1].issue.reason").value("Discord 응답 미확인"))
+                .andExpect(jsonPath("$.items[1].issue.action").value(containsString("채널에서 직접 확인")))
+                .andExpect(jsonPath("$.items[1].nextAttemptAt").isEmpty())
+                .andExpect(jsonPath("$.items[2].issue.reason").value("웹훅을 찾을 수 없음"))
+                .andExpect(content().string(not(containsString("HTTP_404"))))
+                .andExpect(content().string(not(containsString("RESPONSE_UNCONFIRMED"))));
+        mvc.perform(get(SETTINGS + "/history").param("status", "FAILED")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("웹훅을 찾을 수 없음")))
+                .andExpect(content().string(containsString("웹훅 주소")))
+                .andExpect(content().string(not(containsString("HTTP_404"))))
+                .andExpect(content().string(not(containsString("Discord 요청 제한"))));
+
+        when(clock.instant()).thenReturn(NOW.plusSeconds(90));
+        when(discord.send(any(), any(), any())).thenReturn(new Result(SENT, null, 0));
+        sender.dispatchNext();
+        sender.dispatchNext();
+        mvc.perform(get(RESULTS)).andExpect(jsonPath("$.items[0].status").value("SENT"))
+                .andExpect(jsonPath("$.items[0].issue").isEmpty())
+                .andExpect(jsonPath("$.items[1].status").value("UNKNOWN"));
         verify(discord, times(4)).send(any(), any(), any());
     }
 

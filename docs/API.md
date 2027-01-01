@@ -218,7 +218,12 @@ YouTube Data API로 조회한 영상은 게시 시각 내림차순, 직접 선�
   "items": [{
     "gameId": 2, "gameName": "Dota 2", "title": "Update", "sourceUrl": "https://example.org/update",
     "status": "RETRY", "attempts": 1, "collectedAt": "2026-01-01T00:10:00Z",
-    "attemptedAt": "2026-01-01T00:10:05Z", "sentAt": null, "nextAttemptAt": "2026-01-01T00:10:35Z"
+    "attemptedAt": "2026-01-01T00:10:05Z", "sentAt": null, "nextAttemptAt": "2026-01-01T00:10:35Z",
+    "deadlineAt": null,
+    "issue": {
+      "reason": "Discord 서버 오류",
+      "action": "다음 시도 예정 시각이 지나도 발송되지 않으면 대기열 진단을 확인하세요."
+    }
   }],
   "page": 0, "hasNext": false
 }
@@ -231,6 +236,12 @@ YouTube Data API로 조회한 영상은 게시 시각 내림차순, 직접 선�
 | `RETRY` / `FAILED` | 다음 시도가 예약된 실패 / 최종 실패 |
 | `UNKNOWN` | 결과 불명. 자동 재발송하지 않는다. |
 | `CANCELLED` | 관심 해제 등으로 대기 예약 취소 |
+
+`issue`는 [발송 결과 화면](http://127.0.0.1:8080/settings/notifications/history)과 같은 한국어 안내다. `reason`은 마지막 시도에서 확인한 문제이고 `action`은 권장 조치다. 프로그램에서 재시도 여부를 판단할 때는 `status`와 `nextAttemptAt`을 사용한다.
+
+- `RETRY`는 예정 시각 이후 확인할 곳을, `FAILED`는 웹훅·채널 권한·네트워크 등 원인에 맞는 점검 방법을 안내한다. 알 수 없는 오류는 ‘원인 미확인’으로 표시한다.
+- `UNKNOWN`은 실제 수신했을 수 있어 채널에서 직접 확인하도록 안내한다. 조회는 재전송을 일으키지 않는다.
+- 그 외 상태는 이전 오류가 남아 있어도 `issue`가 null이다.
 
 공지와 일정의 현재 제목과 링크를 반환한다. 마감 알림은 `deadlineAt`에 예약 당시 종료 시각을, `collectedAt`에 최초 예약 시각을 담는다. 일반 공지의 `deadlineAt`은 null이다. 개별 시도별 로그는 제공하지 않는다. Webhook 주소와 대상 키, 내부 오류 문자열은 응답에 포함하지 않는다.
 

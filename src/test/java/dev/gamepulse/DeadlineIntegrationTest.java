@@ -232,8 +232,11 @@ class DeadlineIntegrationTest {
 
     @Test
     void queueIncludesDeadlineRetriesWithTheOriginalEndTime() throws Exception {
-        when(discord.send(any(), any(), any())).thenReturn(new Result(RETRY, "TEMPORARY", 0));
+        when(discord.send(any(), any(), any())).thenReturn(new Result(RETRY, "HTTP_503", 0));
         sender.dispatchNext();
+        mvc.perform(get("/settings/notifications/history")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Discord 서버 오류")))
+                .andExpect(content().string(containsString("다음 시도 예정 시각")));
         mvc.perform(get("/api/notifications/queue")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.remindersEnabled").value(true))
                 .andExpect(jsonPath("$.items[0].deadlineAt").value(END.toString()))

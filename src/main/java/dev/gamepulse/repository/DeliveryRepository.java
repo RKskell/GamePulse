@@ -1,6 +1,7 @@
 package dev.gamepulse.repository;
 
 import dev.gamepulse.dto.Delivery;
+import dev.gamepulse.dto.DeliveryIssue;
 import dev.gamepulse.dto.DeliveryQueue;
 import dev.gamepulse.dto.DeliveryQueue.Scope;
 import dev.gamepulse.dto.DeliveryView;
@@ -94,7 +95,7 @@ public class DeliveryRepository {
                 SELECT g.id AS game_id, g.name, COALESCE(n.title, e.title) AS title,
                        COALESCE(n.source_url, e.source_url) AS source_url, d.deadline_at,
                        COALESCE(n.collected_at, d.event_queued_at) AS collected_at, d.attempt_count,
-                       d.attempted_at, d.sent_at, d.next_attempt_at,
+                       d.attempted_at, d.sent_at, d.next_attempt_at, d.last_error,
                        CASE WHEN d.status = 'FAILED' AND d.next_attempt_at IS NOT NULL THEN 'RETRY'
                             ELSE d.status END AS display_status
                 FROM notification_deliveries d
@@ -117,11 +118,13 @@ public class DeliveryRepository {
         }
         args.add(limit);
         args.add(offset);
-        return jdbc.query(sql + " ORDER BY d.id DESC LIMIT ? OFFSET ?", (rs, row) ->
-                new DeliveryView(rs.getLong("game_id"), rs.getString("name"), rs.getString("title"),
-                        rs.getString("source_url"), DeliveryView.Status.valueOf(rs.getString("display_status")),
-                        rs.getInt("attempt_count"), instant(rs, "collected_at"), instant(rs, "attempted_at"),
-                        instant(rs, "sent_at"), instant(rs, "next_attempt_at"), instant(rs, "deadline_at")), args.toArray());
+        return jdbc.query(sql + " ORDER BY d.id DESC LIMIT ? OFFSET ?", (rs, row) -> {
+            var display = DeliveryView.Status.valueOf(rs.getString("display_status"));
+            return new DeliveryView(rs.getLong("game_id"), rs.getString("name"), rs.getString("title"),
+                    rs.getString("source_url"), display, rs.getInt("attempt_count"), instant(rs, "collected_at"),
+                    instant(rs, "attempted_at"), instant(rs, "sent_at"), instant(rs, "next_attempt_at"),
+                    instant(rs, "deadline_at"), DeliveryIssue.from(display, rs.getString("last_error")));
+        }, args.toArray());
     }
 
     private static Instant instant(ResultSet row, String name) throws SQLException {
